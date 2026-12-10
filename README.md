@@ -10,4 +10,4 @@ python manage.py createsuperuser # optional
 python manage.py tailwind start
 # In terminal 2:
 python manage.py runserver
-new edits 
+new edits by amri
