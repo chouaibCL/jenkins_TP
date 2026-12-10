@@ -8,5 +8,6 @@ python manage.py seed_data
 python manage.py createsuperuser # optional
 # In terminal 1:
 python manage.py tailwind start
-# In terminal 2:hhhhhhhhhhh
+# In terminal 2:
 python manage.py runserver
+new edits 
