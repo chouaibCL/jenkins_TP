@@ -1,0 +1,514 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Analytics" %}{% endblock %}
+{% block page_title %}{% trans "Analytics" %}{% endblock %}
+{% block page_subtitle %}
+  <p class="text-xs text-muted mt-0.5">{% trans "Attendance trends, risk monitoring, and course performance" %}</p>
+{% endblock %}
+
+
+{% block extra_head %}
+<style>
+  @media (max-width: 640px) {
+    .analytics-table-header { display: none !important; }
+    .analytics-row {
+      display: flex !important; flex-direction: column !important;
+      gap: .35rem !important; padding: .75rem 1rem !important;
+    }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div x-data="analyticsPage()" x-init="init()" x-cloak>
+
+  <!-- ── Filters bar ────────────────────────────── -->
+  <div class="flex flex-wrap items-center gap-3 mb-6">
+
+    <select x-model="filters.department" @change="fetchAll()"
+            class="px-3 py-2 text-sm border border-border rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500{% if dept_head_department_id %} opacity-75 cursor-not-allowed{% endif %}"
+            {% if dept_head_department_id %}disabled title="You can only view your own department"{% endif %}>
+      {% if not dept_head_department_id %}<option value="">{% trans "All Departments" %}</option>{% endif %}
+      {% for dept in departments %}
+      <option value="{{ dept.id }}" {% if dept_head_department_id %}selected{% endif %}>{{ dept.name }}</option>
+      {% endfor %}
+    </select>
+
+    <select x-model="filters.period" @change="fetchAll()"
+            class="px-3 py-2 text-sm border border-border rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500">
+      <option value="week">{% trans "This Week" %}</option>
+      <option value="month">{% trans "This Month" %}</option>
+      <option value="semester">{% trans "This Semester" %}</option>
+    </select>
+
+    <select x-model="filters.year" @change="fetchAll()"
+            class="px-3 py-2 text-sm border border-border rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500">
+      <option value="">{% trans "All Years" %}</option>
+      <option value="1">{% trans "Year 1" %}</option>
+      <option value="2">{% trans "Year 2" %}</option>
+      <option value="3">{% trans "Year 3" %}</option>
+      <option value="4">{% trans "Year 4" %}</option>
+      <option value="5">{% trans "Year 5" %}</option>
+    </select>
+
+    <div class="ml-auto flex items-center gap-2 text-xs text-muted">
+      <span x-show="lastUpdated">{% trans "Updated" %} <span x-text="lastUpdated"></span></span>
+      <button @click="fetchAll()"
+              class="p-1.5 rounded border border-border bg-white text-muted hover:text-slate-700 hover:bg-slate-50 transition-colors"
+              title="{% trans 'Refresh' %}">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4">
+          <path fill-rule="evenodd" d="M15.312 11.424a5.5 5.5 0 01-9.201 2.466l-.312-.311h2.433a.75.75 0 000-1.5H3.989a.75.75 0 00-.75.75v4.242a.75.75 0 001.5 0v-2.43l.31.31a7 7 0 0011.712-3.138.75.75 0 00-1.449-.39zm1.23-3.723a.75.75 0 00.219-.53V2.929a.75.75 0 00-1.5 0V5.36l-.31-.31A7 7 0 003.239 8.188a.75.75 0 101.448.389A5.5 5.5 0 0113.89 6.11l.311.31h-2.432a.75.75 0 000 1.5h4.243a.75.75 0 00.53-.219z" clip-rule="evenodd" />
+        </svg>
+      </button>
+    </div>
+
+  </div>
+
+  <!-- ── Top KPI row ────────────────────────────── -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+
+    <template x-for="kpi in kpis" :key="kpi.key">
+      <div class="bg-white border border-border rounded-lg p-4">
+        <div class="flex items-start justify-between mb-2">
+          <p class="text-xs font-medium text-muted uppercase tracking-wide" x-text="kpi.label"></p>
+          <!-- Trend indicator -->
+          <span x-show="kpi.trend !== null"
+                class="flex items-center gap-0.5 text-xs font-semibold"
+                :class="kpi.trend_up ? 'text-success' : 'text-danger'">
+            <svg x-show="kpi.trend_up" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-3 h-3">
+              <path fill-rule="evenodd" d="M10 17a.75.75 0 01-.75-.75V5.612L5.29 9.77a.75.75 0 01-1.08-1.04l5.25-5.5a.75.75 0 011.08 0l5.25 5.5a.75.75 0 11-1.08 1.04L10.75 5.612V16.25A.75.75 0 0110 17z" clip-rule="evenodd" />
+            </svg>
+            <svg x-show="!kpi.trend_up" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-3 h-3">
+              <path fill-rule="evenodd" d="M10 3a.75.75 0 01.75.75v10.638l3.96-4.158a.75.75 0 111.08 1.04l-5.25 5.5a.75.75 0 01-1.08 0l-5.25-5.5a.75.75 0 111.08-1.04l3.96 4.158V3.75A.75.75 0 0110 3z" clip-rule="evenodd" />
+            </svg>
+            <span x-text="Math.abs(kpi.trend) + '%'"></span>
+          </span>
+        </div>
+
+        <!-- Loading skeleton -->
+        <div x-show="loadingKpis" class="animate-pulse">
+          <div class="h-7 bg-slate-100 rounded w-1/2 mb-1"></div>
+          <div class="h-3 bg-slate-100 rounded w-2/3"></div>
+        </div>
+
+        <div x-show="!loadingKpis">
+          <p class="text-2xl font-bold mt-0.5"
+             :class="kpi.value_class || 'text-slate-800'"
+             x-text="kpi.formatted_value"></p>
+          <p class="text-xs text-muted mt-1"
+             x-text="kpi.key === 'at_risk_count' ? atRiskSubLabel : kpi.sub_label"></p>
+        </div>
+      </div>
+    </template>
+
+  </div>
+
+  <!-- ── Two chart row ─────────────────────────── -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
+
+    <!-- Attendance trend chart (SVG bar chart) -->
+    <div class="bg-white border border-border rounded-lg overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-border">
+        <h2 class="text-sm font-semibold text-slate-800">{% trans "Daily Attendance Rate" %}</h2>
+        <span class="text-xs text-muted" x-text="periodLabel"></span>
+      </div>
+      <div class="px-5 py-4">
+
+        <!-- Loading -->
+        <div x-show="loadingCharts" class="h-40 flex items-end gap-2 animate-pulse">
+          <template x-for="i in 14" :key="i">
+            <div class="flex-1 bg-slate-100 rounded-t"
+                 :style="'height:' + [55,72,40,85,63,78,50,90,45,68,80,35,70,60][i-1] + '%'"></div>
+          </template>
+        </div>
+
+        <!-- Chart -->
+        <div x-show="!loadingCharts && attendanceTrend.length > 0" class="h-40 flex items-end gap-1">
+          <template x-for="day in attendanceTrend" :key="day.date">
+            <div class="flex-1 flex flex-col items-center gap-1 group relative">
+              <div class="w-full rounded-t cursor-pointer transition-opacity group-hover:opacity-80"
+                   :style="'height:' + Math.max(4, (day.rate / 100) * 152) + 'px; background:' + barColor(day.rate)"
+                   :title="day.date + ': ' + day.rate + '%'">
+              </div>
+              <!-- Tooltip -->
+              <div class="absolute bottom-full mb-1 bg-slate-800 text-white text-xs rounded px-2 py-1 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10">
+                <span x-text="day.date"></span>: <span x-text="day.rate + '%'"></span>
+              </div>
+              <span class="text-xs text-muted" x-show="day.show_label" x-text="day.short_label"></span>
+            </div>
+          </template>
+        </div>
+
+        <!-- Empty -->
+        <div x-show="!loadingCharts && attendanceTrend.length === 0"
+             class="h-40 flex items-center justify-center text-sm text-muted">
+          {% trans I18N.noPeriod %}
+        </div>
+
+        <!-- Y-axis legend -->
+        <div x-show="!loadingCharts" class="flex justify-between mt-2 px-0.5">
+          <span class="text-xs text-muted">0%</span>
+          <span class="text-xs text-muted">50%</span>
+          <span class="text-xs text-muted">100%</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Absence by course (horizontal bars) -->
+    <div class="bg-white border border-border rounded-lg overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-border">
+        <h2 class="text-sm font-semibold text-slate-800">{% trans "Absence Rate by Course" %}</h2>
+        <span class="text-xs text-muted">{% trans 'Highest first' %}</span>
+      </div>
+
+      <!-- Loading -->
+      <div x-show="loadingCharts" class="px-5 py-4 space-y-3 animate-pulse">
+        <template x-for="i in 6" :key="i">
+          <div class="space-y-1">
+            <div class="h-3 bg-slate-100 rounded w-1/2"></div>
+            <div class="h-3.5 bg-slate-100 rounded"
+                 :style="'width:' + [65,48,80,35,55,42][i-1] + '%'"></div>
+          </div>
+        </template>
+      </div>
+
+      <!-- Bars -->
+      <div x-show="!loadingCharts" class="px-5 py-4 space-y-3">
+        <template x-for="course in absenceByCourse.slice(0, 8)" :key="course.id">
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-medium text-slate-700 truncate max-w-[200px]" x-text="course.name"></span>
+              <span class="text-xs font-semibold ml-2"
+                    :class="course.absence_rate > 25 ? 'text-danger' : course.absence_rate > 15 ? 'text-warning' : 'text-muted'"
+                    x-text="course.absence_rate + '%'"></span>
+            </div>
+            <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full rounded-full transition-all duration-500"
+                   :style="'width:' + course.absence_rate + '%; background:' + (course.absence_rate > 25 ? '#ef4444' : course.absence_rate > 15 ? '#f59e0b' : '#94a3b8')">
+              </div>
+            </div>
+          </div>
+        </template>
+        <div x-show="absenceByCourse.length === 0" class="text-sm text-muted text-center py-4">
+          {% trans I18N.noData %}
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── Bottom row: At-risk table + Session coverage ── -->
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+
+    <!-- At-risk students table (2/3) -->
+    <div class="lg:col-span-2 bg-white border border-border rounded-lg overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-border">
+        <div class="flex items-center gap-2">
+          <h2 class="text-sm font-semibold text-slate-800">{% trans "At-Risk Students" %}</h2>
+          <span x-show="atRiskStudents.length > 0"
+                class="inline-flex items-center justify-center w-5 h-5 text-xs font-bold text-white rounded-full"
+                style="background:#ef4444;"
+                x-text="atRiskStudents.length">
+          </span>
+        </div>
+        <div class="flex items-center gap-2">
+          <select x-model="riskThreshold" @change="fetchKpis(); fetchAtRisk()"
+                  class="px-2 py-1 text-xs border border-border rounded bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500">
+            <option value="75">{% trans 'Below 75%' %}</option>
+            <option value="80">{% trans 'Below 80%' %}</option>
+            <option value="60">{% trans 'Below 60%' %}</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Table header -->
+      <div style="overflow-x:auto;-webkit-overflow-scrolling:touch;">
+      <div style="min-width:580px;">
+      <div class="grid px-5 py-2.5 border-b border-border bg-slate-50 text-xs font-semibold text-muted uppercase tracking-wide"
+           style="grid-template-columns: 2fr 1.2fr 0.8fr 0.8fr 0.8fr 70px;">
+        <span>Student</span>
+        <span>Course</span>
+        <span>Group</span>
+        <span>Sessions</span>
+        <span>Rate</span>
+        <span>Risk</span>
+      </div>
+
+      <!-- Loading -->
+      <div x-show="loadingRisk" class="animate-pulse">
+        <template x-for="i in 6" :key="i">
+          <div class="grid px-5 py-3 border-b border-border last:border-0 gap-4"
+               style="grid-template-columns: 2fr 1.2fr 0.8fr 0.8fr 0.8fr 70px; align-items: center;">
+            <div class="flex items-center gap-2">
+              <div class="w-6 h-6 rounded-full bg-slate-100"></div>
+              <div class="h-3.5 bg-slate-100 rounded w-3/4"></div>
+            </div>
+            <div class="h-3.5 bg-slate-100 rounded w-4/5"></div>
+            <div class="h-3.5 bg-slate-100 rounded w-1/2"></div>
+            <div class="h-3.5 bg-slate-100 rounded w-2/3"></div>
+            <div class="h-4 bg-slate-100 rounded w-10"></div>
+            <div class="h-5 bg-slate-100 rounded w-12"></div>
+          </div>
+        </template>
+      </div>
+
+      <!-- Empty -->
+      <div x-show="!loadingRisk && atRiskStudents.length === 0"
+           class="py-12 text-center">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-8 h-8 mx-auto text-success mb-2">
+          <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clip-rule="evenodd" />
+        </svg>
+        <p class="text-sm font-medium text-slate-600">{% trans "No at-risk students" %}</p>
+        <p class="text-xs text-muted mt-1">{% trans "Everyone is above the" %} <span x-text="riskThreshold + '%'"></span> threshold.</p>
+      </div>
+
+      <!-- Student rows -->
+      <div x-show="!loadingRisk && atRiskStudents.length > 0" class="overflow-auto max-h-80">
+        <template x-for="student in atRiskStudents" :key="student.id + '_' + student.course_id">
+          <div class="grid px-5 py-2.5 border-b border-border last:border-0 hover:bg-slate-50 transition-colors"
+               style="grid-template-columns: 2fr 1.2fr 0.8fr 0.8fr 0.8fr 70px; align-items: center; gap: 0.75rem;">
+
+            <div class="flex items-center gap-2 min-w-0">
+              <div class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-medium text-white flex-shrink-0"
+                   style="background:#ef4444;">
+                <span x-text="student.initials"></span>
+              </div>
+              <div class="min-w-0">
+                <p class="text-sm font-medium text-slate-800 truncate" x-text="student.full_name"></p>
+                <p class="text-xs text-muted font-mono" x-text="student.student_id"></p>
+              </div>
+            </div>
+
+            <p class="text-sm text-muted truncate" x-text="student.course_name"></p>
+            <p class="text-sm text-muted" x-text="student.group"></p>
+
+            <p class="text-sm text-slate-600">
+              <span x-text="student.absences"></span>/<span x-text="student.total_sessions"></span>
+            </p>
+
+            <span class="text-sm font-bold text-danger" x-text="student.rate + '%'"></span>
+
+            <!-- Risk level -->
+            <span class="px-2 py-0.5 rounded text-xs font-medium"
+                  :class="{
+                    'bg-red-100 text-red-700': student.rate < 60,
+                    'bg-amber-100 text-amber-700': student.rate >= 60 && student.rate < 75
+                  }"
+                  x-text="student.rate < 60 ? I18N.critical : I18N.warning">
+            </span>
+
+          </div>
+        </template>
+      </div></div></div>
+
+    </div>
+
+    <!-- Session coverage (1/3) -->
+    <div class="space-y-4">
+
+      <!-- Attendance completion donut-style -->
+      <div class="bg-white border border-border rounded-lg px-5 py-4">
+        <h3 class="text-sm font-semibold text-slate-800 mb-4">{% trans "Session Coverage" %}</h3>
+
+        <div x-show="loadingKpis" class="space-y-3 animate-pulse">
+          <template x-for="i in 3" :key="i">
+            <div class="space-y-1.5">
+              <div class="h-3 bg-slate-100 rounded w-2/3"></div>
+              <div class="h-2.5 bg-slate-100 rounded"></div>
+            </div>
+          </template>
+        </div>
+
+        <div x-show="!loadingKpis" class="space-y-4">
+          <template x-for="item in coverageStats" :key="item.label">
+            <div>
+              <div class="flex justify-between mb-1.5">
+                <span class="text-xs font-medium text-slate-700" x-text="item.label"></span>
+                <span class="text-xs font-semibold"
+                      :class="item.pct >= 90 ? 'text-success' : item.pct >= 70 ? 'text-warning' : 'text-danger'"
+                      x-text="item.pct + '%'"></span>
+              </div>
+              <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full rounded-full transition-all duration-700"
+                     :style="'width:' + item.pct + '%; background:' + (item.pct >= 90 ? '#22c55e' : item.pct >= 70 ? '#f59e0b' : '#ef4444')">
+                </div>
+              </div>
+              <p class="text-xs text-muted mt-0.5"
+                 x-text="item.done + ' of ' + item.total + ' sessions recorded'"></p>
+            </div>
+          </template>
+          <div x-show="coverageStats.length === 0"
+               class="text-sm text-muted text-center py-4">No data.</div>
+        </div>
+      </div>
+
+      <!-- Quick stats list -->
+      <div class="bg-white border border-border rounded-lg px-5 py-4">
+        <h3 class="text-sm font-semibold text-slate-800 mb-3">{% trans "Period Summary" %}</h3>
+
+        <div x-show="loadingKpis" class="space-y-3 animate-pulse">
+          <template x-for="i in 5" :key="i">
+            <div class="flex justify-between">
+              <div class="h-3.5 bg-slate-100 rounded w-2/5"></div>
+              <div class="h-3.5 bg-slate-100 rounded w-1/4"></div>
+            </div>
+          </template>
+        </div>
+
+        <div x-show="!loadingKpis" class="space-y-2.5">
+          <template x-for="stat in summaryStats" :key="stat.label">
+            <div class="flex items-center justify-between py-1.5 border-b border-border last:border-0">
+              <span class="text-sm text-muted" x-text="stat.label"></span>
+              <span class="text-sm font-semibold"
+                    :class="stat.value_class || 'text-slate-800'"
+                    x-text="stat.value"></span>
+            </div>
+          </template>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function analyticsPage() {
+  return {
+    loadingKpis: true,
+    loadingCharts: true,
+    loadingRisk: true,
+    errorKpis: null,
+    errorCharts: null,
+    errorRisk: null,
+    lastUpdated: null,
+    filters: {
+      department: '{% if dept_head_department_id %}{{ dept_head_department_id }}{% endif %}',
+      period: 'week',
+      year: ''
+    },
+    // Sent to backend as `absence_threshold` — the minimum attendance
+    // percentage below which a student is considered at risk.
+    riskThreshold: 75,
+
+    // Data
+    kpis: [
+      { key: 'attendance_rate', label: 'Avg. Attendance', formatted_value: '—', sub_label: 'Across all sessions', trend: null },
+      { key: 'sessions_held', label: 'Sessions Held', formatted_value: '—', sub_label: 'This period', trend: null },
+      { key: 'at_risk_count', label: '{% trans "At-Risk Students" %}', formatted_value: '—', sub_label: I18N.below75, trend: null, value_class: 'text-danger' },
+      { key: 'unrecorded', label: 'Unrecorded Sessions', formatted_value: '—', sub_label: I18N.needAttention, trend: null, value_class: 'text-warning' },
+    ],
+    attendanceTrend: [],
+    absenceByCourse: [],
+    atRiskStudents: [],
+    coverageStats: [],
+    summaryStats: [],
+
+    get periodLabel() {
+      return { week: 'This week', month: 'This month', semester: 'This semester' }[this.filters.period] || '';
+    },
+
+    get atRiskSubLabel() {
+      return `Below ${this.riskThreshold}% attendance`;
+    },
+
+    async init() {
+      {% if dept_head_department_id %}
+      // Department Head: auto-lock to own department, prevent switching
+      this.filters.department = '{{ dept_head_department_id }}';
+      {% endif %}
+      await this.fetchAll();
+    },
+
+    async fetchAll() {
+      await Promise.all([
+        this.fetchKpis(),
+        this.fetchCharts(),
+        this.fetchAtRisk(),
+      ]);
+      this.lastUpdated = new Date().toLocaleTimeString(window.I18N?.locale || 'en-GB', { hour: '2-digit', minute: '2-digit' });
+    },
+
+    buildParams() {
+      const p = new URLSearchParams({ period: this.filters.period, threshold: this.riskThreshold });
+      if (this.filters.department) p.set('department', this.filters.department);
+      if (this.filters.year) p.set('year', this.filters.year);
+      return p.toString();
+    },
+
+    async fetchKpis() {
+      this.loadingKpis = true;
+      this.errorKpis = null;
+      try {
+        const res = await fetch(`/api/analytics/kpis/?${this.buildParams()}`);
+        if (!res.ok) throw new Error(`KPI fetch failed (HTTP ${res.status})`);
+        const data = await res.json();
+        this.kpis = this.kpis.map(k => ({
+          ...k,
+          ...(data[k.key] || {}),
+          formatted_value: data[k.key]?.value ?? '—',
+        }));
+        this.coverageStats = data.coverage || [];
+        this.summaryStats  = data.summary  || [];
+      } catch(e) {
+        this.errorKpis = e.message || 'Failed to load KPIs';
+        // Reset KPI values to a neutral state — never show fake numbers
+        this.kpis = this.kpis.map(k => ({ ...k, formatted_value: '—', trend: null, trend_up: null }));
+        this.summaryStats  = [];
+        this.coverageStats = [];
+      } finally {
+        this.loadingKpis = false;
+      }
+    },
+
+    async fetchCharts() {
+      this.loadingCharts = true;
+      this.errorCharts = null;
+      try {
+        const res = await fetch(`/api/analytics/charts/?${this.buildParams()}`);
+        if (!res.ok) throw new Error(`Charts fetch failed (HTTP ${res.status})`);
+        const data = await res.json();
+        this.attendanceTrend = data.attendance_trend || [];
+        this.absenceByCourse = data.absence_by_course || [];
+      } catch(e) {
+        this.errorCharts = e.message || 'Failed to load chart data';
+        this.attendanceTrend = [];
+        this.absenceByCourse = [];
+      } finally {
+        this.loadingCharts = false;
+      }
+    },
+
+    async fetchAtRisk() {
+      this.loadingRisk = true;
+      try {
+        const params = new URLSearchParams({
+          threshold: this.riskThreshold,
+          period: this.filters.period,
+        });
+        if (this.filters.department) params.set('department', this.filters.department);
+        if (this.filters.year) params.set('year', this.filters.year);
+        const res = await fetch(`/api/analytics/at-risk/?${params}`);
+        if (!res.ok) throw new Error('Failed');
+        this.atRiskStudents = await res.json();
+      } catch(e) {
+        this.errorRisk = e.message || 'Failed to load at-risk data';
+        this.atRiskStudents = [];
+      } finally {
+        this.loadingRisk = false;
+      }
+    },
+
+    barColor(rate) {
+      if (rate === 0) return '#e2e8f0';
+      if (rate >= 80) return '#22c55e';
+      if (rate >= 65) return '#f59e0b';
+      return '#ef4444';
+    }
+  }
+}
+</script>
+{% endblock %}

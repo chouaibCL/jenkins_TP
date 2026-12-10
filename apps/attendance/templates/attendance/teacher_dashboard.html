@@ -1,0 +1,373 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Attendance — Today" %}{% endblock %}
+
+{% block nav_attendance %}active{% endblock %}
+
+{% block content %}
+<div style="max-width:64rem;margin:0 auto;padding:1.5rem;">
+
+  <!-- ── Page header ─────────────────────────────────────────────── -->
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:2rem;flex-wrap:wrap;gap:1rem;">
+    <div>
+      <h1 style="margin:0 0 .25rem;font-size:1.5rem;font-weight:700;color:#0f172a;">
+        {% trans "Today's Attendance" %}
+      </h1>
+      <p style="margin:0;color:#64748b;font-size:.875rem;">
+        {% trans "Welcome," %} <strong>{{ teacher_name }}</strong> —
+        <span id="clock-date">{{ today|date:"l, j F Y" }}</span>
+        &nbsp;·&nbsp;
+        <span id="clock-time" style="font-variant-numeric:tabular-nums;font-weight:600;color:#4f46e5;">{{ now }}</span>
+      </p>
+    </div>
+    <button
+      onclick="loadSessions()"
+      style="display:inline-flex;align-items:center;gap:.4rem;padding:.5rem 1rem;background:#4f46e5;color:#fff;border:none;border-radius:.5rem;font-size:.875rem;font-weight:600;cursor:pointer;"
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="width:1rem;height:1rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/></svg>
+      {% trans "Refresh" %}
+    </button>
+  </div>
+
+  <!-- ── Session cards ──────────────────────────────────────────── -->
+  <div id="sessions-container">
+    <div id="sessions-loading" style="text-align:center;padding:4rem;color:#94a3b8;">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:2.5rem;height:2.5rem;margin:0 auto 1rem;display:block;animation:spin 1s linear infinite;">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/>
+      </svg>
+      {% trans "Loading sessions…" %}
+    </div>
+    <div id="sessions-list" style="display:none;flex-direction:column;gap:1rem;"></div>
+    <div id="sessions-empty" style="display:none;text-align:center;padding:4rem;color:#94a3b8;">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:3rem;height:3rem;margin:0 auto 1rem;display:block;"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"/></svg>
+      <p style="font-weight:600;font-size:1rem;margin:0 0 .5rem;">{% trans "No sessions today" %}</p>
+      <p style="font-size:.875rem;margin:0;">{% trans "You have no scheduled sessions for today." %}</p>
+    </div>
+    <div id="sessions-error" style="display:none;text-align:center;padding:4rem;color:#ef4444;">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:3rem;height:3rem;margin:0 auto 1rem;display:block;"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>
+      <p style="font-weight:600;margin:0 0 .5rem;">{% trans "Failed to load sessions" %}</p>
+      <p style="font-size:.875rem;margin:0;" id="sessions-error-msg"></p>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     ATTENDANCE METHOD MODAL
+═══════════════════════════════════════════════════════════════════ -->
+<div id="method-modal-overlay"
+  style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);backdrop-filter:blur(4px);z-index:9000;align-items:center;justify-content:center;"
+  onclick="if(event.target===this)closeMethodModal()"
+>
+  <div id="method-modal"
+    style="background:#fff;border-radius:20px;padding:2rem;max-width:480px;width:90%;box-shadow:0 20px 60px rgba(0,0,0,.2);transform:scale(.95);opacity:0;transition:transform .2s ease,opacity .2s ease;"
+  >
+    <!-- Modal header -->
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:1.5rem;">
+      <div>
+        <h2 style="margin:0 0 .25rem;font-size:1.15rem;font-weight:800;color:#0f172a;">{% trans "Take Attendance" %}</h2>
+        <p id="modal-session-label" style="margin:0;color:#64748b;font-size:.875rem;"></p>
+      </div>
+      <button onclick="closeMethodModal()"
+        style="background:none;border:none;cursor:pointer;padding:.25rem;border-radius:6px;color:#94a3b8;line-height:1;"
+        onmouseenter="this.style.background='#f1f5f9'"
+        onmouseleave="this.style.background='none'"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="width:1.25rem;height:1.25rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <p style="font-size:.875rem;color:#475569;margin:0 0 1.25rem;">{% trans "Choose how you would like to record attendance for this session:" %}</p>
+
+    <!-- Method cards -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:.875rem;margin-bottom:1.5rem;">
+
+      <!-- QR Code -->
+      <button id="btn-qr" onclick="chooseQR()"
+        style="padding:1.25rem;border-radius:14px;border:2px solid #e0e7ff;background:#f8faff;cursor:pointer;text-align:center;transition:all .18s;display:flex;flex-direction:column;align-items:center;gap:.6rem;"
+        onmouseenter="this.style.borderColor='#6366f1';this.style.background='#eef2ff';this.style.transform='translateY(-2px)'"
+        onmouseleave="this.style.borderColor='#e0e7ff';this.style.background='#f8faff';this.style.transform=''"
+      >
+        <div style="width:3rem;height:3rem;background:#e0e7ff;border-radius:12px;display:flex;align-items:center;justify-content:center;">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="#4f46e5" style="width:1.6rem;height:1.6rem;">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5zM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5zM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0113.5 9.375v-4.5z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5z"/>
+          </svg>
+        </div>
+        <div>
+          <p style="margin:0 0 .15rem;font-weight:700;color:#1e293b;font-size:.9rem;">{% trans "QR Code" %}</p>
+          <p style="margin:0;font-size:.75rem;color:#64748b;line-height:1.4;">{% trans "Students scan code with phone" %}</p>
+        </div>
+      </button>
+
+      <!-- Manual -->
+      <button id="btn-manual" onclick="chooseManual()"
+        style="padding:1.25rem;border-radius:14px;border:2px solid #e0e7ff;background:#f8faff;cursor:pointer;text-align:center;transition:all .18s;display:flex;flex-direction:column;align-items:center;gap:.6rem;"
+        onmouseenter="this.style.borderColor='#6366f1';this.style.background='#eef2ff';this.style.transform='translateY(-2px)'"
+        onmouseleave="this.style.borderColor='#e0e7ff';this.style.background='#f8faff';this.style.transform=''"
+      >
+        <div style="width:3rem;height:3rem;background:#e0e7ff;border-radius:12px;display:flex;align-items:center;justify-content:center;">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="#4f46e5" style="width:1.6rem;height:1.6rem;">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25zM6.75 12h.008v.008H6.75V12zm0 3h.008v.008H6.75V15zm0 3h.008v.008H6.75V18z"/>
+          </svg>
+        </div>
+        <div>
+          <p style="margin:0 0 .15rem;font-weight:700;color:#1e293b;font-size:.9rem;">{% trans "Manual" %}</p>
+          <p style="margin:0;font-size:.75rem;color:#64748b;line-height:1.4;">{% trans "Mark each student yourself" %}</p>
+        </div>
+      </button>
+
+    </div>
+
+    <p style="font-size:.75rem;color:#94a3b8;text-align:center;margin:0;">
+      {% trans "You can switch method as long as attendance is not submitted." %}
+    </p>
+  </div>
+</div>
+
+<style>
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes modalIn { to { transform: scale(1); opacity: 1; } }
+
+  .session-card {
+    background: #fff;
+    border-radius: .75rem;
+    border: 1px solid #e2e8f0;
+    padding: 1.25rem 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    box-shadow: 0 1px 3px rgba(0,0,0,.06);
+    transition: box-shadow .2s;
+  }
+  .session-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,.08); }
+
+  .status-bar { width: 4px; border-radius: 4px; align-self: stretch; flex-shrink: 0; }
+  .status-bar.OPEN      { background: #22c55e; }
+  .status-bar.WAITING   { background: #f59e0b; }
+  .status-bar.COMPLETED { background: #94a3b8; }
+  .status-bar.LOCKED    { background: #ef4444; }
+  .status-bar.TEACHER_ABSENT { background: #7c3aed; }
+
+  .status-badge {
+    display: inline-flex; align-items: center; gap: .3rem;
+    padding: .25rem .65rem; border-radius: 999px;
+    font-size: .75rem; font-weight: 700; letter-spacing: .03em; text-transform: uppercase;
+  }
+  .badge-OPEN      { background: #dcfce7; color: #15803d; }
+  .badge-WAITING   { background: #fef9c3; color: #a16207; }
+  .badge-COMPLETED { background: #f1f5f9; color: #475569; }
+  .badge-LOCKED    { background: #fee2e2; color: #b91c1c; }
+  .badge-TEACHER_ABSENT { background: #ede9fe; color: #6d28d9; }
+
+  .session-type-chip {
+    display: inline-block; padding: .15rem .5rem; border-radius: .3rem;
+    font-size: .7rem; font-weight: 700; background: #ede9fe; color: #4f46e5; letter-spacing: .04em;
+  }
+
+  .btn-take-attendance {
+    display: inline-flex; align-items: center; gap: .4rem;
+    padding: .5rem 1.1rem; border-radius: .5rem; font-size: .875rem;
+    font-weight: 600; cursor: pointer; border: none; text-decoration: none;
+    transition: background .15s; white-space: nowrap;
+  }
+  .btn-open    { background: #4f46e5; color: #fff; }
+  .btn-open:hover { background: #4338ca; }
+  .btn-view    { background: #f1f5f9; color: #475569; }
+  .btn-view:hover { background: #e2e8f0; }
+  .btn-disabled { background: #f1f5f9; color: #94a3b8; cursor: not-allowed; }
+
+  .session-meta { font-size: .8rem; color: #64748b; display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+  .session-meta svg { width: .875rem; height: .875rem; flex-shrink: 0; }
+
+  #method-modal-overlay.open { display: flex !important; }
+  #method-modal.animate { animation: modalIn .2s ease forwards; }
+</style>
+
+<script>
+const API_URL = "/api/attendance/teacher/today-sessions/";
+const CSRF    = document.querySelector('meta[name="csrf-token"]').content;
+
+// State for modal
+let modalSessionId = null;
+
+function show(id)  { const el = document.getElementById(id); if(el) el.style.display = ""; }
+function hide(id)  { const el = document.getElementById(id); if(el) el.style.display = "none"; }
+
+async function loadSessions() {
+  hide("sessions-list");
+  hide("sessions-empty");
+  hide("sessions-error");
+  show("sessions-loading");
+
+  try {
+    const r = await fetch(API_URL, { headers: { "X-CSRFToken": CSRF } });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const sessions = await r.json();
+
+    hide("sessions-loading");
+
+    if (sessions.length === 0) {
+      show("sessions-empty");
+      return;
+    }
+
+    const list = document.getElementById("sessions-list");
+    list.innerHTML = "";
+    list.style.display = "flex";
+    sessions.forEach(s => list.appendChild(buildCard(s)));
+  } catch (err) {
+    hide("sessions-loading");
+    const errMsg = document.getElementById("sessions-error-msg");
+    if (errMsg) errMsg.textContent = err.message;
+    show("sessions-error");
+  }
+}
+
+function buildCard(s) {
+  const statusLabels = {
+    OPEN:           "{% trans 'Open for Attendance' %}",
+    WAITING:        "{% trans 'Waiting for Time' %}",
+    COMPLETED:      "{% trans 'Completed' %}",
+    LOCKED:         "{% trans 'Locked / Missed' %}",
+    TEACHER_ABSENT: "{% trans 'Teacher Absent' %}",
+  };
+  const dotSvg = {
+    OPEN:           '<circle cx="5" cy="5" r="5" fill="#22c55e"/>',
+    WAITING:        '<circle cx="5" cy="5" r="5" fill="#f59e0b"/>',
+    COMPLETED:      '<circle cx="5" cy="5" r="5" fill="#94a3b8"/>',
+    LOCKED:         '<circle cx="5" cy="5" r="5" fill="#ef4444"/>',
+    TEACHER_ABSENT: '<circle cx="5" cy="5" r="5" fill="#7c3aed"/>',
+  };
+
+  if (s.teacher_absent) s = Object.assign({}, s, { status: 'TEACHER_ABSENT' });
+
+  let audienceLabel = "";
+  if (s.session_type === "TD" && s.section_name)
+    audienceLabel = `<span>— {% trans "Section" %} ${s.section_name}</span>`;
+  else if (s.session_type === "TP" && s.group_name)
+    audienceLabel = `<span>— {% trans "Group" %} ${s.group_name}</span>`;
+
+  // CTA button
+  let cta = "";
+  if (s.status === "OPEN") {
+    // Show "Take Attendance" button → opens method selector modal
+    cta = `<button onclick='openMethodModal(${JSON.stringify(s)})' class="btn-take-attendance btn-open">
+             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="width:1rem;height:1rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+             {% trans "Take Attendance" %}
+           </button>`;
+  } else if (s.status === "COMPLETED") {
+    cta = `<a href="/attendance/qr/${s.session_id}/" class="btn-take-attendance btn-view">
+             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="width:1rem;height:1rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+             {% trans "View Record" %}
+           </a>`;
+  } else if (s.status === "WAITING") {
+    cta = `<span class="btn-take-attendance btn-disabled">
+             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="width:1rem;height:1rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+             {% trans "Not Started" %}
+           </span>`;
+  } else if (s.status === "TEACHER_ABSENT") {
+    cta = `<span class="btn-take-attendance btn-disabled" style="background:#ede9fe;color:#6d28d9;">
+             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="width:1rem;height:1rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/></svg>
+             {% trans "Teacher Absent" %}
+           </span>`;
+  } else {
+    cta = `<span class="btn-take-attendance btn-disabled" style="background:#fee2e2;color:#b91c1c;">
+             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="width:1rem;height:1rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/></svg>
+             {% trans "Locked" %}
+           </span>`;
+  }
+
+  const div = document.createElement("div");
+  div.className = "session-card";
+  div.innerHTML = `
+    <div class="status-bar ${s.status}"></div>
+    <div style="flex:1;min-width:0;">
+      <div style="display:flex;align-items:center;gap:.6rem;margin-bottom:.4rem;flex-wrap:wrap;">
+        <span style="font-size:1.05rem;font-weight:700;color:#0f172a;">${s.course_name}</span>
+        <span class="session-type-chip">${s.session_type}</span>
+        <span class="status-badge badge-${s.status}">
+          <svg viewBox="0 0 10 10" style="width:.5rem;height:.5rem;">${dotSvg[s.status]}</svg>
+          ${statusLabels[s.status]}
+        </span>
+      </div>
+      <div class="session-meta">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <span>${s.start_time} – ${s.end_time}</span>
+        <span style="color:#cbd5e1;">·</span>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 21h16.5M4.5 3h15M5.25 3v18m13.5-18v18M9 6.75h1.5m-1.5 3h1.5m-1.5 3h1.5m3-6H15m-1.5 3H15m-1.5 3H15M9 21v-3.375c0-.621.504-1.125 1.125-1.125h3.75c.621 0 1.125.504 1.125 1.125V21"/></svg>
+        <span>${s.classroom}</span>
+        ${audienceLabel}
+        <span style="color:#cbd5e1;">·</span>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"/></svg>
+        <span>${s.student_count} {% trans "students" %}</span>
+      </div>
+    </div>
+    <div style="flex-shrink:0;">${cta}</div>
+  `;
+  return div;
+}
+
+// ── Method modal ──────────────────────────────────────────────────
+let currentSession = null;
+
+function openMethodModal(sessionData) {
+  currentSession = sessionData;
+  const label = document.getElementById('modal-session-label');
+  if (label) {
+    label.textContent = `${sessionData.course_name} · ${sessionData.start_time}–${sessionData.end_time}`;
+  }
+  const overlay = document.getElementById('method-modal-overlay');
+  const modal   = document.getElementById('method-modal');
+  overlay.style.display = 'flex';
+  // Trigger animation
+  setTimeout(() => modal.classList.add('animate'), 10);
+}
+
+function closeMethodModal() {
+  const overlay = document.getElementById('method-modal-overlay');
+  const modal   = document.getElementById('method-modal');
+  modal.classList.remove('animate');
+  modal.style.transform = 'scale(.95)';
+  modal.style.opacity   = '0';
+  setTimeout(() => {
+    overlay.style.display = 'none';
+    modal.style.transform = '';
+    modal.style.opacity   = '';
+  }, 200);
+  currentSession = null;
+}
+
+function chooseQR() {
+  if (!currentSession) return;
+  closeMethodModal();
+  window.location.href = `/attendance/qr/${currentSession.session_id}/`;
+}
+
+function chooseManual() {
+  if (!currentSession) return;
+  closeMethodModal();
+  window.location.href = `/attendance/manual/${currentSession.session_id}/`;
+}
+
+// Close modal on Escape key
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeMethodModal();
+});
+
+// ── Live clock ────────────────────────────────────────────────────
+function tickClock() {
+  const now = new Date();
+  const h   = String(now.getHours()).padStart(2, "0");
+  const m   = String(now.getMinutes()).padStart(2, "0");
+  const el  = document.getElementById("clock-time");
+  if (el) el.textContent = `${h}:${m}`;
+}
+setInterval(tickClock, 10000);
+
+// Auto-refresh every 60s so OPEN/WAITING status flips without a page reload.
+loadSessions();
+setInterval(loadSessions, 60000);
+</script>
+{% endblock %}

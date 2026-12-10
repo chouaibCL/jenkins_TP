@@ -1,0 +1,810 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "My Tasks" %}{% endblock %}
+{% block page_title %}{% trans "My Tasks" %}{% endblock %}
+{% block page_subtitle %}
+  <p class="text-xs text-muted mt-0.5">{% trans "Your announcements and grade sheets from teachers." %}</p>
+{% endblock %}
+{% block nav_tasks %}active{% endblock %}
+
+{% block extra_head %}
+<style>
+  [x-cloak] { display: none !important; }
+
+  /* ─── Tab bar ──────────────────────────────────────── */
+  .tab-bar {
+    display: flex; gap: 3px; padding: 3px;
+    background: #f1f5f9; border-radius: 10px; width: fit-content;
+  }
+  .tab-btn {
+    padding: 6px 18px; border-radius: 7px; font-size: .8rem;
+    font-weight: 500; border: none; cursor: pointer;
+    color: var(--color-muted); background: transparent;
+    transition: all .15s; display: flex; align-items: center; gap: 6px;
+  }
+  .tab-btn.active {
+    background: #fff; color: #4f46e5;
+    box-shadow: 0 1px 3px rgba(0,0,0,.1), 0 0 0 .5px rgba(0,0,0,.05);
+  }
+  .tab-unread {
+    background: #ef4444; color: #fff; border-radius: 99px;
+    font-size: .65rem; font-weight: 700; padding: 1px 6px; line-height: 1.5;
+  }
+  .tab-count {
+    background: #eef2ff; color: #4f46e5; border-radius: 99px;
+    font-size: .68rem; font-weight: 700; padding: 1px 7px; line-height: 1.5;
+  }
+  .tab-btn.active .tab-count { background: #e0e7ff; }
+
+  /* ─── Announcement cards ─────────────────────────── */
+  .ann-card {
+    background: #fff; border: 1px solid var(--color-border);
+    border-radius: 12px; padding: 1rem 1.25rem;
+    cursor: pointer; transition: box-shadow .15s, border-color .15s;
+    position: relative;
+  }
+  .ann-card:hover { box-shadow: 0 2px 12px rgba(0,0,0,.07); border-color: #c7d2fe; }
+  .ann-card.unread { border-left: 3px solid #4f46e5; }
+  .unread-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #4f46e5; flex-shrink: 0; margin-top: 3px;
+  }
+
+  /* ─── Marks cards ────────────────────────────────── */
+  .marks-card {
+    background: #fff; border: 1px solid var(--color-border);
+    border-radius: 12px; overflow: hidden;
+    transition: box-shadow .15s, border-color .15s; cursor: pointer;
+  }
+  .marks-card:hover { box-shadow: 0 2px 12px rgba(0,0,0,.07); border-color: #c7d2fe; }
+  .marks-card-header { padding: .875rem 1.25rem; }
+  .marks-card-body {
+    border-top: 1px solid #f1f5f9;
+    padding: .75rem 1.25rem; background: #fafbff;
+  }
+
+  /* ─── Score bar ──────────────────────────────────── */
+  .score-track {
+    height: 8px; background: #e2e8f0; border-radius: 4px; overflow: hidden;
+    margin: .4rem 0;
+  }
+  .score-fill {
+    height: 100%; border-radius: 4px; transition: width .6s ease;
+  }
+  .score-fill.pass   { background: linear-gradient(90deg, #22c55e, #16a34a); }
+  .score-fill.warn   { background: linear-gradient(90deg, #f59e0b, #d97706); }
+  .score-fill.fail   { background: linear-gradient(90deg, #ef4444, #dc2626); }
+
+  /* ─── Score badge (big) ──────────────────────────── */
+  .score-big {
+    font-size: 1.6rem; font-weight: 800; line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .score-big.pass { color: #15803d; }
+  .score-big.warn { color: #b45309; }
+  .score-big.fail { color: #dc2626; }
+  .score-big.pending { color: #94a3b8; }
+
+  /* ─── Component breakdown ────────────────────────── */
+  .comp-row-detail {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: .3rem 0; font-size: .8rem; color: #475569;
+    border-bottom: 1px solid #f1f5f9;
+  }
+  .comp-row-detail:last-child { border-bottom: none; }
+  .comp-score { font-weight: 700; color: #1e293b; }
+  .comp-max   { color: #94a3b8; font-size: .72rem; }
+
+  /* ─── Badges ─────────────────────────────────────── */
+  .badge {
+    display: inline-flex; align-items: center; gap: 3px;
+    padding: 2px 8px; border-radius: 99px;
+    font-size: .68rem; font-weight: 700; letter-spacing: .02em;
+    white-space: nowrap; flex-shrink: 0;
+  }
+  .badge-ann  { background: #eff6ff; color: #1d4ed8; }
+  .badge-td   { background: #fff7ed; color: #c2410c; }
+  .badge-tp   { background: #fdf4ff; color: #7e22ce; }
+  .badge-new  { background: #fef3c7; color: #92400e; }
+  .badge-pass { background: #f0fdf4; color: #15803d; }
+  .badge-warn { background: #fffbeb; color: #b45309; }
+  .badge-fail { background: #fef2f2; color: #dc2626; }
+  .badge-pending { background: #f8fafc; color: #94a3b8; border: 1px dashed #cbd5e1; }
+
+  /* ─── Detail modal ───────────────────────────────── */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.5);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 500; padding: 1rem;
+  }
+  .modal-box {
+    background: #fff; border-radius: 16px;
+    width: 100%; max-width: 520px;
+    max-height: 90vh; overflow-y: auto;
+    box-shadow: 0 25px 60px rgba(0,0,0,.2);
+  }
+  .modal-header {
+    padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--color-border);
+    display: flex; align-items: flex-start; justify-content: space-between;
+    position: sticky; top: 0; background: #fff; z-index: 1;
+    border-radius: 16px 16px 0 0;
+  }
+  .modal-body  { padding: 1.5rem; }
+  .modal-footer {
+    padding: .875rem 1.5rem; border-top: 1px solid var(--color-border);
+    display: flex; justify-content: flex-end;
+    position: sticky; bottom: 0; background: #fff;
+    border-radius: 0 0 16px 16px;
+  }
+
+  /* ─── Announce body ──────────────────────────────── */
+  .announce-body {
+    background: #f8fafc; border: 1px solid #e2e8f0;
+    border-radius: 10px; padding: 1rem 1.25rem;
+    font-size: .875rem; color: #1e293b; line-height: 1.75;
+    white-space: pre-wrap; margin-bottom: 1rem;
+  }
+
+  /* ─── Skeleton ───────────────────────────────────── */
+  @keyframes shimmer {
+    0%   { background-position: -400px 0; }
+    100% { background-position:  400px 0; }
+  }
+  .skeleton {
+    background: linear-gradient(90deg, #f1f5f9 25%, #e9edf5 50%, #f1f5f9 75%);
+    background-size: 800px 100%; animation: shimmer 1.4s infinite;
+    border-radius: 6px;
+  }
+
+  /* ─── Filter pills ───────────────────────────────── */
+  .filter-pill {
+    padding: 4px 12px; border-radius: 99px; font-size: .75rem;
+    font-weight: 500; border: 1px solid var(--color-border);
+    background: #fff; color: var(--color-muted);
+    cursor: pointer; transition: all .15s;
+  }
+  .filter-pill:hover    { border-color: #a5b4fc; color: #4f46e5; }
+  .filter-pill.active   { background: #eef2ff; border-color: #4f46e5; color: #4f46e5; font-weight: 600; }
+
+  /* ─── Empty state ────────────────────────────────── */
+  .empty-state {
+    text-align: center; padding: 4rem 1rem;
+    color: #94a3b8;
+  }
+  .empty-state svg { opacity: .3; margin: 0 auto 1rem; display: block; }
+
+  /* ─── Toast ──────────────────────────────────────── */
+  .toast {
+    position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%);
+    padding: .65rem 1.25rem; border-radius: 10px; font-size: .85rem;
+    font-weight: 500; z-index: 600; box-shadow: 0 4px 20px rgba(0,0,0,.15);
+    background: #064e3b; color: #d1fae5;
+    animation: toastIn .2s ease;
+  }
+  @keyframes toastIn {
+    from { opacity:0; transform: translateX(-50%) translateY(8px); }
+    to   { opacity:1; transform: translateX(-50%) translateY(0); }
+  }
+
+  /* ─── Stat summary strip ─────────────────────────── */
+  .stat-strip {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 10px; margin-bottom: 1.25rem;
+  }
+  .stat-tile {
+    background: #fff; border: 1px solid var(--color-border);
+    border-radius: 10px; padding: .75rem 1rem;
+  }
+  .stat-tile-label { font-size: .72rem; font-weight: 600; color: var(--color-muted); text-transform: uppercase; letter-spacing: .04em; }
+  .stat-tile-value { font-size: 1.4rem; font-weight: 800; margin-top: .2rem; line-height: 1; }
+
+  @media (max-width: 480px) {
+    .stat-strip { grid-template-columns: 1fr 1fr; }
+    .stat-strip .stat-tile:last-child { grid-column: 1 / -1; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div x-data="studentTasks()" x-init="init()" x-cloak>
+
+  <!-- ════════════════════════════════════════
+       TABS
+  ════════════════════════════════════════ -->
+  <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+    <div class="tab-bar">
+      <button class="tab-btn" :class="tab==='announcements' && 'active'"
+              @click="switchTab('announcements')">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"/>
+        </svg>
+        {% trans "Announcements" %}
+        <span x-show="unreadCount > 0" class="tab-unread" x-text="unreadCount"></span>
+        <span x-show="unreadCount === 0 && counts.announcements > 0" class="tab-count" x-text="counts.announcements"></span>
+      </button>
+      <button class="tab-btn" :class="tab==='marks' && 'active'"
+              @click="switchTab('marks')">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+        </svg>
+        {% trans "My Marks" %}
+        <span x-show="counts.marks > 0" class="tab-count" x-text="counts.marks"></span>
+      </button>
+    </div>
+    <span x-show="tab==='announcements' && unreadCount > 0"
+          class="text-xs text-indigo-500 font-medium">
+      <span x-text="unreadCount"></span> {% trans "unread" %}
+    </span>
+  </div>
+
+  <!-- ════════════════════════════════════════
+       LOADING SKELETONS
+  ════════════════════════════════════════ -->
+  <div x-show="loading" class="space-y-3">
+    <template x-for="i in [1,2,3]">
+      <div class="bg-white border border-border rounded-xl p-4">
+        <div class="flex items-start gap-3">
+          <div class="skeleton w-2 h-2 rounded-full mt-1 flex-shrink-0"></div>
+          <div class="flex-1">
+            <div class="skeleton h-4 w-16 rounded-full mb-2"></div>
+            <div class="skeleton h-5 w-3/5 mb-1"></div>
+            <div class="skeleton h-3 w-2/5"></div>
+          </div>
+          <div class="skeleton h-4 w-14"></div>
+        </div>
+      </div>
+    </template>
+  </div>
+
+
+  <!-- ════════════════════════════════════════
+       ANNOUNCEMENTS TAB
+  ════════════════════════════════════════ -->
+  <div x-show="!loading && tab==='announcements'">
+    <div x-show="tasks.length > 0" class="flex gap-2 flex-wrap mb-4">
+      <button class="filter-pill" :class="annFilter==='all' && 'active'"
+              @click="annFilter='all'">{% trans "All" %}</button>
+      <button class="filter-pill" :class="annFilter==='unread' && 'active'"
+              @click="annFilter='unread'">
+        {% trans "Unread" %}
+        <span x-show="unreadCount > 0" class="ml-1 text-red-500 font-bold" x-text="'(' + unreadCount + ')'"></span>
+      </button>
+      <button class="filter-pill" :class="annFilter==='read' && 'active'"
+              @click="annFilter='read'">{% trans "Read" %}</button>
+    </div>
+
+    <template x-if="filteredAnnouncements.length === 0 && tasks.length === 0">
+      <div class="empty-state">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-14 h-14" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"/>
+        </svg>
+        <p class="text-sm font-medium">{% trans "No announcements yet" %}</p>
+        <p class="text-xs mt-1">{% trans "Your teachers haven't posted anything yet." %}</p>
+      </div>
+    </template>
+    <template x-if="filteredAnnouncements.length === 0 && tasks.length > 0">
+      <div class="empty-state">
+        <p class="text-sm font-medium">{% trans "No announcements match this filter." %}</p>
+      </div>
+    </template>
+
+    <div class="space-y-3">
+      <template x-for="task in filteredAnnouncements" :key="task.id">
+        <div class="ann-card" :class="!task.read_at && 'unread'" @click="openAnnouncement(task)">
+          <div class="flex items-start gap-3">
+            <div x-show="!task.read_at" class="unread-dot"></div>
+            <div x-show="task.read_at" class="w-2 flex-shrink-0"></div>
+            <div class="flex-1 min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
+                <span class="badge badge-ann">{% trans "Announcement" %}</span>
+                <template x-if="task.session_type">
+                  <span class="badge" :class="task.session_type==='TD' ? 'badge-td' : 'badge-tp'"
+                        x-text="task.session_type"></span>
+                </template>
+                <template x-if="!task.read_at">
+                  <span class="badge badge-new">{% trans "New" %}</span>
+                </template>
+              </div>
+              <h3 class="text-sm font-semibold text-slate-800"
+                  :class="!task.read_at ? '' : 'text-slate-600'"
+                  x-text="task.title"></h3>
+              <p class="text-xs text-muted mt-0.5">
+                <span x-text="task.course_name || task.course"></span>
+                <template x-if="task.teacher_name">
+                  <span> · <span x-text="task.teacher_name"></span></span>
+                </template>
+                <template x-if="task.due_date">
+                  <span> · <span x-text="fmtDate(task.due_date)"></span></span>
+                </template>
+              </p>
+              <template x-if="task.description">
+                <p class="text-xs text-slate-500 mt-1.5 line-clamp-2" x-text="task.description"></p>
+              </template>
+            </div>
+            <div class="flex flex-col items-end gap-1 flex-shrink-0">
+              <span class="text-xs text-muted" x-text="fmtDate(task.created_at)"></span>
+              <span class="text-xs"
+                    :class="task.read_at ? 'text-slate-400' : 'text-indigo-500 font-medium'"
+                    x-text="task.read_at ? '{% trans "Read" %}' : '{% trans "Tap to read" %}'">
+              </span>
+            </div>
+          </div>
+        </div>
+      </template>
+    </div>
+  </div>
+
+
+  <!-- ════════════════════════════════════════
+       MARKS TAB
+  ════════════════════════════════════════ -->
+  <div x-show="!loading && tab==='marks'">
+    <template x-if="tasks.length > 0">
+      <div class="stat-strip">
+        <div class="stat-tile">
+          <p class="stat-tile-label">{% trans "Sheets" %}</p>
+          <p class="stat-tile-value text-slate-800" x-text="tasks.length"></p>
+        </div>
+        <div class="stat-tile">
+          <p class="stat-tile-label">{% trans "GPA avg" %}</p>
+          <p class="stat-tile-value"
+             :class="overallAvg >= 10 ? 'text-green-600' : overallAvg > 0 ? 'text-red-600' : 'text-slate-300'"
+             x-text="overallAvg > 0 ? overallAvg.toFixed(2) + '/20' : '—'">
+          </p>
+        </div>
+        <div class="stat-tile">
+          <p class="stat-tile-label">{% trans "Passed" %}</p>
+          <p class="stat-tile-value text-green-600"
+             x-text="tasks.filter(t => t.my_final_score !== null && t.my_final_score >= 10).length + '/' + tasks.filter(t => t.my_final_score !== null).length">
+          </p>
+        </div>
+      </div>
+    </template>
+
+    <div x-show="tasks.length > 0" class="flex gap-2 flex-wrap mb-4">
+      <button class="filter-pill" :class="marksFilter==='all' && 'active'"
+              @click="marksFilter='all'">{% trans "All" %}</button>
+      <button class="filter-pill" :class="marksFilter==='pass' && 'active'"
+              @click="marksFilter='pass'">✓ {% trans "Passed" %}</button>
+      <button class="filter-pill" :class="marksFilter==='fail' && 'active'"
+              @click="marksFilter='fail'">✗ {% trans "Failed" %}</button>
+      <button class="filter-pill" :class="marksFilter==='pending' && 'active'"
+              @click="marksFilter='pending'">⏳ {% trans "Pending" %}</button>
+    </div>
+
+    <template x-if="filteredMarks.length === 0 && tasks.length === 0">
+      <div class="empty-state">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-14 h-14" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+        </svg>
+        <p class="text-sm font-medium">{% trans "No marks published yet" %}</p>
+        <p class="text-xs mt-1">{% trans "Your teacher hasn't published your grades yet." %}</p>
+      </div>
+    </template>
+    <template x-if="filteredMarks.length === 0 && tasks.length > 0">
+      <div class="empty-state" style="padding: 2rem 1rem;">
+        <p class="text-sm font-medium">{% trans "No marks match this filter." %}</p>
+      </div>
+    </template>
+
+    <div class="space-y-3">
+      <template x-for="task in filteredMarks" :key="task.id">
+        <div class="marks-card" @click="openMarksDetail(task)">
+          <div class="marks-card-header">
+            <div class="flex items-start gap-3">
+              <div class="flex-shrink-0 text-center" style="min-width: 64px;">
+                <template x-if="task.my_final_score !== null">
+                  <div>
+                    <span class="score-big"
+                          :class="task.my_final_score >= 10 ? 'pass' : task.my_final_score >= 7 ? 'warn' : 'fail'"
+                          x-text="task.my_final_score.toFixed(2)">
+                    </span>
+                    <span class="text-muted text-xs">/20</span>
+                    <div class="score-track mt-1">
+                      <div class="score-fill"
+                           :class="task.my_final_score >= 10 ? 'pass' : task.my_final_score >= 7 ? 'warn' : 'fail'"
+                           :style="'width:' + (task.my_final_score/20*100) + '%'">
+                      </div>
+                    </div>
+                  </div>
+                </template>
+                <template x-if="task.my_final_score === null">
+                  <div>
+                    <span class="score-big pending">—</span>
+                    <div class="text-xs text-muted mt-1">{% trans "pending" %}</div>
+                  </div>
+                </template>
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
+                  <template x-if="task.session_type">
+                    <span class="badge" :class="task.session_type==='TD' ? 'badge-td' : 'badge-tp'"
+                          x-text="task.session_type"></span>
+                  </template>
+                  <template x-if="task.my_final_score !== null">
+                    <span class="badge"
+                          :class="task.my_final_score >= 10 ? 'badge-pass' : task.my_final_score >= 7 ? 'badge-warn' : 'badge-fail'"
+                          x-text="task.my_final_score >= 10 ? '✓ {% trans "Pass" %}' : task.my_final_score >= 7 ? '⚠ {% trans "Near pass" %}' : '✗ {% trans "Fail" %}'">
+                    </span>
+                  </template>
+                  <template x-if="task.my_final_score === null">
+                    <span class="badge badge-pending">⏳ {% trans "Not graded" %}</span>
+                  </template>
+                </div>
+                <h3 class="text-sm font-semibold text-slate-800 truncate" x-text="task.title"></h3>
+                <p class="text-xs text-muted mt-0.5">
+                  <span x-text="task.course_name || task.course"></span>
+                  <template x-if="task.teacher_name">
+                    <span> · <span x-text="task.teacher_name"></span></span>
+                  </template>
+                  <template x-if="task.due_date">
+                    <span> · <span x-text="fmtDate(task.due_date)"></span></span>
+                  </template>
+                </p>
+              </div>
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-muted flex-shrink-0 mt-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+              </svg>
+            </div>
+          </div>
+          <template x-if="task.my_component_scores && task.my_component_scores.length > 0">
+            <div class="marks-card-body">
+              <div class="flex flex-wrap gap-2">
+                <template x-for="cs in task.my_component_scores" :key="cs.component_id">
+                  <span class="text-xs text-slate-500">
+                    <span class="font-semibold text-slate-700" x-text="cs.component_name"></span>:
+                    <span x-text="cs.score"></span><span class="text-muted">/<span x-text="cs.max_score"></span></span>
+                  </span>
+                </template>
+              </div>
+            </div>
+          </template>
+        </div>
+      </template>
+    </div>
+  </div>
+
+
+  <!-- ════════════════════════════════════════
+       ANNOUNCEMENT DETAIL MODAL
+  ════════════════════════════════════════ -->
+  <div x-show="annModalOpen" x-cloak class="modal-overlay"
+       @click.self="annModalOpen=false" @keydown.escape.window="annModalOpen=false">
+    <div class="modal-box" @click.stop>
+      <div class="modal-header">
+        <div class="min-w-0 pr-3">
+          <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
+            <span class="badge badge-ann">{% trans "Announcement" %}</span>
+            <template x-if="annDetail && annDetail.session_type">
+              <span class="badge" :class="annDetail.session_type==='TD' ? 'badge-td' : 'badge-tp'"
+                    x-text="annDetail.session_type"></span>
+            </template>
+          </div>
+          <h2 class="text-base font-semibold text-slate-800" x-text="annDetail && annDetail.title"></h2>
+          <p class="text-xs text-muted mt-0.5">
+            <span x-text="annDetail && (annDetail.course_name || annDetail.course)"></span>
+            <template x-if="annDetail && annDetail.teacher_name">
+              <span> · <span x-text="annDetail.teacher_name"></span></span>
+            </template>
+          </p>
+        </div>
+        <button @click="annModalOpen=false"
+                class="p-2 text-muted hover:text-slate-700 hover:bg-slate-100 rounded-lg flex-shrink-0">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <template x-if="annDetail && annDetail.description">
+          <div class="announce-body" x-text="annDetail.description"></div>
+        </template>
+        <template x-if="!annDetail || !annDetail.description">
+          <p class="text-sm text-muted italic mb-4">{% trans "(No message body)" %}</p>
+        </template>
+        <div class="flex flex-wrap gap-4 text-xs text-muted">
+          <span>
+            <span class="font-medium text-slate-600">{% trans "Posted" %}:</span>
+            <span x-text="fmtDate(annDetail && annDetail.created_at)"></span>
+          </span>
+          <template x-if="annDetail && annDetail.due_date">
+            <span>
+              <span class="font-medium text-slate-600">{% trans "Date" %}:</span>
+              <span x-text="fmtDate(annDetail.due_date)"></span>
+            </span>
+          </template>
+          <template x-if="annDetail && annDetail.read_at">
+            <span class="text-green-600">
+              ✓ {% trans "Read" %} <span x-text="fmtDate(annDetail.read_at)"></span>
+            </span>
+          </template>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button @click="annModalOpen=false"
+                class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors">
+          {% trans "Close" %}
+        </button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ════════════════════════════════════════
+       MARKS DETAIL MODAL
+  ════════════════════════════════════════ -->
+  <div x-show="marksModalOpen" x-cloak class="modal-overlay"
+       @click.self="marksModalOpen=false" @keydown.escape.window="marksModalOpen=false">
+    <div class="modal-box" @click.stop>
+      <div class="modal-header">
+        <div class="min-w-0 pr-3">
+          <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
+            <template x-if="marksDetail && marksDetail.session_type">
+              <span class="badge" :class="marksDetail.session_type==='TD' ? 'badge-td' : 'badge-tp'"
+                    x-text="marksDetail.session_type"></span>
+            </template>
+            <template x-if="marksDetail && marksDetail.my_final_score !== null">
+              <span class="badge"
+                    :class="marksDetail.my_final_score >= 10 ? 'badge-pass' : marksDetail.my_final_score >= 7 ? 'badge-warn' : 'badge-fail'"
+                    x-text="marksDetail.my_final_score >= 10 ? '✓ {% trans "Pass" %}' : marksDetail.my_final_score >= 7 ? '⚠ {% trans "Near pass" %}' : '✗ {% trans "Fail" %}'">
+              </span>
+            </template>
+          </div>
+          <h2 class="text-base font-semibold text-slate-800" x-text="marksDetail && marksDetail.title"></h2>
+          <p class="text-xs text-muted mt-0.5">
+            <span x-text="marksDetail && (marksDetail.course_name || marksDetail.course)"></span>
+            <template x-if="marksDetail && marksDetail.teacher_name">
+              <span> · <span x-text="marksDetail.teacher_name"></span></span>
+            </template>
+          </p>
+        </div>
+        <button @click="marksModalOpen=false"
+                class="p-2 text-muted hover:text-slate-700 hover:bg-slate-100 rounded-lg flex-shrink-0">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <template x-if="marksDetail && marksDetail.my_final_score !== null">
+          <div class="text-center mb-6 py-5 bg-slate-50 rounded-xl border border-slate-100">
+            <p class="text-xs font-semibold text-muted uppercase tracking-wide mb-1">{% trans "Your final score" %}</p>
+            <span class="score-big" style="font-size:2.5rem;"
+                  :class="marksDetail.my_final_score >= 10 ? 'pass' : marksDetail.my_final_score >= 7 ? 'warn' : 'fail'"
+                  x-text="marksDetail.my_final_score.toFixed(2)">
+            </span>
+            <span class="text-slate-400 text-xl">/20</span>
+            <div class="score-track mt-3 mx-auto" style="max-width: 220px;">
+              <div class="score-fill"
+                   :class="marksDetail.my_final_score >= 10 ? 'pass' : marksDetail.my_final_score >= 7 ? 'warn' : 'fail'"
+                   :style="'width:' + (marksDetail.my_final_score/20*100) + '%'">
+              </div>
+            </div>
+          </div>
+        </template>
+        <template x-if="marksDetail && marksDetail.my_final_score === null">
+          <div class="text-center mb-6 py-5 bg-slate-50 rounded-xl border border-slate-100">
+            <p class="text-sm text-muted">⏳ {% trans "Your marks have not been published yet." %}</p>
+          </div>
+        </template>
+
+        <template x-if="marksDetail && marksDetail.my_component_scores && marksDetail.my_component_scores.length > 0">
+          <div>
+            <p class="text-xs font-semibold text-muted uppercase tracking-wide mb-3">{% trans "Grade breakdown" %}</p>
+            <div class="bg-slate-50 rounded-xl border border-slate-100 overflow-hidden px-1">
+              <template x-for="cs in marksDetail.my_component_scores" :key="cs.component_id">
+                <div class="comp-row-detail px-3">
+                  <span x-text="cs.component_name"></span>
+                  <div class="flex items-baseline gap-1">
+                    <span class="comp-score" x-text="cs.score"></span>
+                    <span class="comp-max">/ <span x-text="cs.max_score"></span></span>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </div>
+        </template>
+
+        <template x-if="marksDetail && marksDetail.teacher_notes">
+          <div class="mt-4">
+            <p class="text-xs font-semibold text-muted uppercase tracking-wide mb-2">{% trans "Teacher notes" %}</p>
+            <div class="announce-body text-xs" x-text="marksDetail.teacher_notes"></div>
+          </div>
+        </template>
+
+        <div class="flex flex-wrap gap-4 text-xs text-muted mt-4">
+          <span>
+            <span class="font-medium text-slate-600">{% trans "Published" %}:</span>
+            <span x-text="fmtDate(marksDetail && marksDetail.created_at)"></span>
+          </span>
+          <template x-if="marksDetail && marksDetail.due_date">
+            <span>
+              <span class="font-medium text-slate-600">{% trans "Exam date" %}:</span>
+              <span x-text="fmtDate(marksDetail.due_date)"></span>
+            </span>
+          </template>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button @click="marksModalOpen=false"
+                class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors">
+          {% trans "Close" %}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div x-show="toastVisible" x-cloak class="toast" x-text="toastMsg"></div>
+
+</div><!-- /x-data -->
+
+
+<script>
+const CSRF = document.querySelector('meta[name=csrf-token]').content;
+
+function studentTasks() {
+  return {
+    tab: 'announcements',
+    tasks: [],
+    loading: true,
+    counts: { announcements: 0, marks: 0 },
+    _cachedUnread: 0,
+
+    annFilter:   'all',
+    marksFilter: 'all',
+
+    annModalOpen:   false,
+    annDetail:      null,
+    marksModalOpen: false,
+    marksDetail:    null,
+
+    toastVisible: false,
+    toastMsg: '',
+    _toastTimer: null,
+
+    // ── Computed ──────────────────────────────────────────────────────────
+    get unreadCount() {
+      if (this.tab === 'announcements')
+        return this.tasks.filter(t => !t.read_at).length;
+      return this._cachedUnread;
+    },
+
+    get filteredAnnouncements() {
+      if (this.annFilter === 'unread') return this.tasks.filter(t => !t.read_at);
+      if (this.annFilter === 'read')   return this.tasks.filter(t =>  t.read_at);
+      return this.tasks;
+    },
+
+    get filteredMarks() {
+      if (this.marksFilter === 'pass')    return this.tasks.filter(t => t.my_final_score !== null && t.my_final_score >= 10);
+      if (this.marksFilter === 'fail')    return this.tasks.filter(t => t.my_final_score !== null && t.my_final_score < 10);
+      if (this.marksFilter === 'pending') return this.tasks.filter(t => t.my_final_score === null);
+      return this.tasks;
+    },
+
+    get overallAvg() {
+      const graded = this.tasks.filter(t => t.my_final_score !== null);
+      if (!graded.length) return 0;
+      return graded.reduce((s, t) => s + t.my_final_score, 0) / graded.length;
+    },
+
+    // ── Init ──────────────────────────────────────────────────────────────
+    async init() {
+      await this.fetchTasks();
+    },
+
+    switchTab(t) {
+      if (this.tab === 'announcements')
+        this._cachedUnread = this.tasks.filter(t => !t.read_at).length;
+      this.tab = t;
+      this.fetchTasks();
+    },
+
+    // ── Fetch ─────────────────────────────────────────────────────────────
+    async fetchTasks() {
+      this.loading = true;
+      const type = this.tab === 'announcements' ? 'ANNOUNCEMENT' : 'MARKS';
+      try {
+        // GET /api/tasks/student/?task_type=... returns enriched task objects
+        const r = await fetch(`/api/tasks/student/?task_type=${type}`, {
+          headers: { 'X-CSRFToken': CSRF }
+        });
+        const d = await r.json();
+        // Normalise: enrich each task with student-specific fields
+        const raw = Array.isArray(d) ? d : (d.results || []);
+        this.tasks = raw.map(t => this._enrichTask(t));
+      } catch { this.tasks = []; }
+
+      // Update counts
+      try {
+        const r2 = await fetch('/api/tasks/student/', { headers: { 'X-CSRFToken': CSRF } });
+        const d2 = await r2.json();
+        const all = (Array.isArray(d2) ? d2 : (d2.results || [])).map(t => this._enrichTask(t));
+        this.counts.announcements = all.filter(t => t.task_type === 'ANNOUNCEMENT').length;
+        this.counts.marks          = all.filter(t => t.task_type === 'MARKS').length;
+        if (this.tab !== 'announcements')
+          this._cachedUnread = all.filter(t => t.task_type === 'ANNOUNCEMENT' && !t.read_at).length;
+      } catch { /* ignore */ }
+
+      this.loading = false;
+    },
+
+    // ── Enrich task object with student-specific computed fields ──────────
+    // The /api/tasks/student/ endpoint returns TaskReadSerializer output.
+    // The student HTML also expects:
+    //   task.teacher_name        → from task.created_by_name
+    //   task.read_at             → from task.my_completion.read_at (if endpoint joins it)
+    //   task.my_final_score      → null or numeric
+    //   task.my_component_scores → [{component_id, component_name, score, max_score}]
+    //   task.teacher_notes       → from task.my_completion.notes
+    //
+    // Since StudentTaskListAPIView extends TaskReadSerializer, the extra fields
+    // (my_final_score etc.) must be added to the serializer OR handled here.
+    // This normaliser handles both cases gracefully.
+    _enrichTask(t) {
+      // teacher_name — use created_by_name from serializer
+      t.teacher_name = t.teacher_name || t.created_by_name || null;
+
+      // For MARKS tasks, compute my_final_score from my_completion if present
+      if (t.task_type === 'MARKS') {
+        if (t.my_final_score === undefined) t.my_final_score = null;
+        if (!t.my_component_scores) t.my_component_scores = [];
+        if (!t.teacher_notes) t.teacher_notes = null;
+      }
+
+      // For ANNOUNCEMENT tasks, read_at may be included if the serializer joins it
+      if (t.task_type === 'ANNOUNCEMENT') {
+        if (t.read_at === undefined) t.read_at = null;
+      }
+
+      return t;
+    },
+
+    // ── Announcement open + mark-read ─────────────────────────────────────
+    async openAnnouncement(task) {
+      this.annDetail    = task;
+      this.annModalOpen = true;
+      if (!task.read_at) {
+        try {
+          const r = await fetch(`/api/tasks/${task.id}/read/`, {
+            method: 'POST',
+            headers: { 'X-CSRFToken': CSRF }
+          });
+          if (r.ok) {
+            // Optimistic update — mark as read in-place
+            task.read_at = new Date().toISOString();
+            this.annDetail = { ...task };
+            const idx = this.tasks.findIndex(t => t.id === task.id);
+            if (idx !== -1) this.tasks[idx] = { ...task };
+            this.tasks = [...this.tasks];
+          }
+        } catch { /* non-critical */ }
+      }
+    },
+
+    // ── Marks detail open ─────────────────────────────────────────────────
+    openMarksDetail(task) {
+      this.marksDetail    = task;
+      this.marksModalOpen = true;
+    },
+
+    // ── Helpers ───────────────────────────────────────────────────────────
+    fmtDate(dt) {
+      if (!dt) return '';
+      return new Date(dt).toLocaleDateString('en-GB', {
+        day: '2-digit', month: 'short', year: 'numeric'
+      });
+    },
+
+    showToast(msg) {
+      clearTimeout(this._toastTimer);
+      this.toastMsg     = msg;
+      this.toastVisible = true;
+      this._toastTimer  = setTimeout(() => { this.toastVisible = false; }, 3500);
+    },
+  };
+}
+</script>
+{% endblock %}

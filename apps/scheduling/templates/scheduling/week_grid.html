@@ -1,0 +1,482 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{{ page_title|default:"Schedule" }}{% endblock %}
+{% block page_title %}{{ page_title|default:"Schedule" }}{% endblock %}
+{% block page_subtitle %}
+  <p class="text-xs text-muted mt-0.5">{{ page_subtitle|default:"Academic week — Sunday to Thursday plus Saturday (Friday off)." }}</p>
+{% endblock %}
+
+
+{% block extra_head %}
+<style>
+  /* Mobile: allow the grid to scroll horizontally */
+  .week-grid-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  @media (max-width: 767px) {
+    .week-grid-scroll > div { min-width: 620px; }
+    #page-inner { padding: .5rem !important; }
+  }
+  /* RTL: flip chevron navigation arrows */
+  html[dir="rtl"] .icon-dir { transform: scaleX(-1); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div x-data='weekGrid({
+       dataUrl: "{{ data_url|escapejs }}",
+       patternUrl: "{{ pattern_url|default:""|escapejs }}"
+     })' x-init="init()" x-cloak>
+
+  {% if pattern_url %}
+  <div class="inline-flex border border-border rounded-md overflow-hidden mb-4 bg-white">
+    <button @click="setMode('week')"
+            class="px-3 py-1.5 text-xs font-medium transition-colors"
+            :class="mode==='week' ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-50'">
+      {% trans "Calendar week" %}
+    </button>
+    <button @click="setMode('pattern')"
+            class="px-3 py-1.5 text-xs font-medium transition-colors border-l border-border"
+            :class="mode==='pattern' ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-50'">
+      {% trans "Weekly pattern" %}
+    </button>
+  </div>
+  {% endif %}
+
+
+  <!-- ── Toolbar ─────────────────────────────── -->
+  <div class="flex items-center justify-between mb-4 flex-wrap gap-3">
+    <div class="flex items-center gap-2" x-show="mode==='week'">
+      <button @click="prevWeek()"
+              class="p-1.5 rounded-md border border-border bg-white text-slate-600 hover:bg-slate-50 transition-colors">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4">
+          <path fill-rule="evenodd" d="M12.79 5.23a.75.75 0 01-.02 1.06L8.832 10l3.938 3.71a.75.75 0 11-1.04 1.08l-4.5-4.25a.75.75 0 010-1.08l4.5-4.25a.75.75 0 011.06.02z" clip-rule="evenodd" />
+        </svg>
+      </button>
+      <div class="px-3 py-1.5 bg-white border border-border rounded-md text-sm font-medium text-slate-700 min-w-[200px] text-center"
+           x-text="weekLabel || ' '"></div>
+      <button @click="nextWeek()"
+              class="p-1.5 rounded-md border border-border bg-white text-slate-600 hover:bg-slate-50 transition-colors">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4">
+          <path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clip-rule="evenodd" />
+        </svg>
+      </button>
+      <button @click="goToToday()"
+              class="ml-1 px-3 py-1.5 text-xs font-medium border border-border bg-white text-slate-600 rounded-md hover:bg-slate-50 transition-colors">
+        Today
+      </button>
+    </div>
+    <div x-show="mode==='pattern'" class="text-xs text-muted">
+      A teacher's weekly schedule does not change across the semester — this view shows the recurring pattern only.
+    </div>
+
+    <!-- Legend -->
+    <div class="flex items-center gap-4 text-xs text-muted">
+      <span class="flex items-center gap-1.5">
+        <span class="w-3 h-3 rounded-sm" style="background:#ede9fe;"></span> Cours
+      </span>
+      <span class="flex items-center gap-1.5">
+        <span class="w-3 h-3 rounded-sm" style="background:#dbeafe;"></span> TD
+      </span>
+      <span class="flex items-center gap-1.5">
+        <span class="w-3 h-3 rounded-sm" style="background:#d1fae5;"></span> TP
+      </span>
+    </div>
+  </div>
+
+  <!-- ── Loading ─────────────────────────────── -->
+  <div x-show="loading"
+       class="bg-white border border-border rounded-lg p-12 text-center text-sm text-muted animate-pulse">
+    Loading your week…
+  </div>
+
+  <!-- ── Error ─────────────────────────────── -->
+  <div x-show="!loading && error"
+       class="bg-white border border-red-200 rounded-lg p-6 text-center">
+    <p class="text-sm text-red-600" x-text="error"></p>
+    <button @click="fetchWeek()" class="mt-3 text-xs text-indigo-600 hover:underline">{% trans "Retry" %}</button>
+  </div>
+
+  <!-- ── Empty ─────────────────────────────── -->
+  <div x-show="mode==='week' && !loading && !error && sessions.length === 0"
+       class="bg-white border border-border rounded-lg p-12 text-center">
+    <p class="text-sm font-medium text-slate-600">{% trans "No sessions this week." %}</p>
+    <p class="text-xs text-muted mt-1">{% trans "Use the arrows above to browse other weeks." %}</p>
+  </div>
+  <div x-show="mode==='pattern' && !loading && !error && pattern.length === 0"
+       class="bg-white border border-border rounded-lg p-12 text-center">
+    <p class="text-sm font-medium text-slate-600">{% trans "No recurring schedule." %}</p>
+    <p class="text-xs text-muted mt-1">{% trans "Nothing has been imported for you yet." %}</p>
+  </div>
+
+  <!-- ── Séance grid (calendar week mode) ── -->
+  <div class="week-grid-scroll">
+  <div x-show="mode==='week' && !loading && !error && sessions.length > 0"
+       class="bg-white border border-border rounded-lg overflow-hidden">
+
+    <!-- Day-header row -->
+    <div class="grid border-b border-border bg-slate-50"
+         style="grid-template-columns: 96px repeat(6, 1fr);">
+      <div></div>
+      <template x-for="day in days" :key="day.iso">
+        <div class="px-2 py-3 border-l border-border text-center"
+             :class="day.is_today ? 'bg-indigo-50' : ''">
+          <p class="text-[10px] font-semibold uppercase tracking-wide"
+             :class="day.is_today ? 'text-indigo-600' : 'text-muted'"
+             x-text="translateDay(day.label)"></p>
+          <p class="text-sm font-bold mt-0.5"
+             :class="day.is_today ? 'text-indigo-700' : 'text-slate-700'"
+             x-text="day.dayNumber"></p>
+        </div>
+      </template>
+    </div>
+
+    <!-- Six séance rows -->
+    <template x-for="slot in slots" :key="slot.id">
+      <div class="grid border-b border-border last:border-0"
+           style="grid-template-columns: 96px repeat(6, 1fr); min-height: 96px;">
+
+        <!-- Slot label (left rail) -->
+        <div class="px-3 py-3 bg-slate-50/60 border-r border-border flex flex-col justify-center">
+          <p class="text-xs font-bold text-slate-700" x-text="slot.id"></p>
+          <p class="text-[10px] text-muted mt-0.5" x-text="slot.start + '–' + slot.end"></p>
+        </div>
+
+        <!-- Six day cells -->
+        <template x-for="day in days" :key="day.iso + '-' + slot.id">
+          <div class="border-l border-border p-1.5 flex flex-col gap-1"
+               :class="day.is_today ? 'bg-indigo-50/30' : ''">
+
+            <template x-for="sess in sessionsAt(day.iso, slot)" :key="sess.id">
+              <div class="rounded p-2 cursor-pointer overflow-hidden hover:shadow-sm transition-shadow flex flex-col"
+                   :style="blockStyle(sess)"
+                   @click="openDetail(sess)">
+                <p class="text-[10px] font-semibold uppercase tracking-wide opacity-70"
+                   x-text="cohortBadge(sess)"></p>
+                <p class="text-xs font-semibold leading-tight line-clamp-2 mt-0.5"
+                   x-text="sess.course.name"></p>
+                <p class="text-[10px] mt-auto opacity-70"
+                   x-text="sess.classroom.name"></p>
+              </div>
+            </template>
+
+          </div>
+        </template>
+
+      </div>
+    </template>
+  </div>
+
+  </div><!-- /week-grid-scroll -->
+
+  <!-- ── Pattern grid (time-agnostic mode) ── -->
+  <div class="week-grid-scroll">
+  <div x-show="mode==='pattern' && !loading && !error && pattern.length > 0"
+       class="bg-white border border-border rounded-lg overflow-hidden">
+    <!-- Day-header row (no dates, just labels) -->
+    <div class="grid border-b border-border bg-slate-50"
+         style="grid-template-columns: 96px repeat(6, 1fr);">
+      <div></div>
+      <template x-for="d in patternDays" :key="d.weekday">
+        <div class="px-2 py-3 border-l border-border text-center">
+          <p class="text-[10px] font-semibold uppercase tracking-wide text-muted" x-text="translateDay(d.label)"></p>
+        </div>
+      </template>
+    </div>
+
+    <template x-for="slot in slots" :key="'p-'+slot.id">
+      <div class="grid border-b border-border last:border-0"
+           style="grid-template-columns: 96px repeat(6, 1fr); min-height: 96px;">
+        <div class="px-3 py-3 bg-slate-50/60 border-r border-border flex flex-col justify-center">
+          <p class="text-xs font-bold text-slate-700" x-text="slot.id"></p>
+          <p class="text-[10px] text-muted mt-0.5" x-text="slot.start + '–' + slot.end"></p>
+        </div>
+        <template x-for="d in patternDays" :key="d.weekday + '-' + slot.id">
+          <div class="border-l border-border p-1.5 flex flex-col gap-1">
+            <template x-for="sess in patternSessionsAt(d.weekday, slot)" :key="sess.course.id + '-' + sess.session_type + '-' + (sess.section ? sess.section.id : '') + '-' + (sess.group ? sess.group.id : '')">
+              <div class="rounded p-2 overflow-hidden flex flex-col"
+                   :style="blockStyle(sess)">
+                <p class="text-[10px] font-semibold uppercase tracking-wide opacity-70"
+                   x-text="cohortBadge(sess)"></p>
+                <p class="text-xs font-semibold leading-tight line-clamp-2 mt-0.5"
+                   x-text="sess.course.name"></p>
+                <p class="text-[10px] mt-auto opacity-70"
+                   x-text="sess.classroom.name"></p>
+              </div>
+            </template>
+          </div>
+        </template>
+      </div>
+    </template>
+  </div>
+
+  </div><!-- /week-grid-scroll pattern -->
+
+  <!-- ── Detail modal ─────────────────────────── -->
+  <div x-show="detailOpen" x-cloak
+       class="fixed inset-0 z-50 flex items-center justify-center"
+       x-transition.opacity>
+    <div class="absolute inset-0 bg-slate-900/40" @click="detailOpen = false"></div>
+    <div class="relative bg-white rounded-lg shadow-xl w-full max-w-sm mx-4 z-10">
+      <template x-if="detail">
+        <div>
+          <div class="px-5 py-4 border-b border-border flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-[10px] font-semibold uppercase tracking-wide text-muted"
+                 x-text="cohortBadge(detail)"></p>
+              <h3 class="text-sm font-semibold text-slate-800 mt-0.5" x-text="detail.course.name"></h3>
+            </div>
+            <button @click="detailOpen = false" class="p-1 text-muted hover:text-slate-700">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4">
+                <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
+              </svg>
+            </button>
+          </div>
+          <div class="px-5 py-4 space-y-2 text-sm">
+            <div class="flex justify-between"><span class="text-muted">Date</span><span class="text-slate-800 font-medium" x-text="detail.date"></span></div>
+            <div class="flex justify-between"><span class="text-muted">Time</span><span class="text-slate-800 font-medium" x-text="detail.start_time + ' – ' + detail.end_time"></span></div>
+            <div class="flex justify-between"><span class="text-muted">Room</span><span class="text-slate-800 font-medium" x-text="detail.classroom.name"></span></div>
+            <div class="flex justify-between"><span class="text-muted">Teacher</span><span class="text-slate-800 font-medium" x-text="detail.teacher.name"></span></div>
+            <div class="flex justify-between" x-show="detail.section">
+              <span class="text-muted">Section</span><span class="text-slate-800 font-medium" x-text="detail.section && detail.section.name"></span>
+            </div>
+            <div class="flex justify-between" x-show="detail.group">
+              <span class="text-muted">Group</span><span class="text-slate-800 font-medium" x-text="detail.group && detail.group.name"></span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-muted">Attendance</span>
+              <span class="font-medium"
+                    :class="detail.teacher_absent ? 'text-purple-700' : (detail.attendance_submitted ? 'text-green-700' : 'text-amber-700')"
+                    x-text="detail.teacher_absent ? '⚠ Teacher Absent' : (detail.attendance_submitted ? I18N.recorded : I18N.pending)"></span>
+            </div>
+          </div>
+          {% if user.is_teacher %}
+          <div class="px-5 pb-4">
+            <a :href="`/attendance/qr/${detail.id}/`"
+               class="block w-full text-center px-4 py-2 text-sm font-medium text-white rounded-md"
+               style="background:#4f46e5;"
+               x-text="detail.attendance_submitted ? '✓ View QR Attendance' : '▶ Open QR Attendance'"></a>
+          </div>
+          {% endif %}
+        </div>
+      </template>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function weekGrid(initial) {
+  return {
+    dataUrl:    initial.dataUrl,
+    patternUrl: initial.patternUrl || "",
+    mode:       "week",         // 'week' | 'pattern'
+    weekOffset: 0,
+    weekStart:  null,
+    weekEnd:    null,
+    days:       [],
+    sessions:   [],
+    pattern:    [],             // distinct (weekday, time) tuples
+    patternDays: [
+      { weekday: 0, label: "Sun" },
+      { weekday: 1, label: "Mon" },
+      { weekday: 2, label: "Tue" },
+      { weekday: 3, label: "Wed" },
+      { weekday: 4, label: "Thu" },
+      { weekday: 6, label: "Sat" },   // Friday (5) skipped
+    ],
+    loading:    true,
+    error:      null,
+    detail:     null,
+    detailOpen: false,
+
+    // Six fixed Algerian séances. The dean's office schedules sessions
+    // on these slots only. A session matches a slot when its start_time
+    // falls within the slot window.
+    slots: [
+      { id: 'S1', start: '08:00', end: '09:30' },
+      { id: 'S2', start: '09:45', end: '11:15' },
+      { id: 'S3', start: '11:30', end: '13:00' },
+      { id: 'S4', start: '13:00', end: '14:30' },
+      { id: 'S5', start: '14:45', end: '16:15' },
+      { id: 'S6', start: '16:30', end: '18:00' },
+    ],
+
+    get weekLabel() {
+      if (!this.weekStart || !this.weekEnd) return '';
+      const fmt = (iso) => {
+        // Parse as local date (avoid UTC-offset shift).
+        const [y, m, d] = iso.split('-').map(Number);
+        const date = new Date(y, m - 1, d);
+        return date.toLocaleDateString(window.I18N?.locale || 'en-GB', { day: 'numeric', month: 'short' });
+      };
+      return `${fmt(this.weekStart)} – ${fmt(this.weekEnd)}`;
+    },
+
+    async init() {
+      await this.fetchWeek();
+    },
+
+    referenceDate() {
+      const d = new Date();
+      d.setDate(d.getDate() + this.weekOffset * 7);
+      // Use local date parts — toISOString() returns UTC which can be the
+      // previous calendar day in UTC+1 and later time zones.
+      return [
+        d.getFullYear(),
+        String(d.getMonth() + 1).padStart(2, '0'),
+        String(d.getDate()).padStart(2, '0'),
+      ].join('-');
+    },
+
+    async fetchWeek() {
+      this.loading = true;
+      this.error   = null;
+      try {
+        const sep = this.dataUrl.includes('?') ? '&' : '?';
+        const url = `${this.dataUrl}${sep}reference_date=${this.referenceDate()}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`Failed to load (${res.status})`);
+        const body = await res.json();
+        this.weekStart = body.week_start;
+        this.weekEnd   = body.week_end;
+        this.sessions  = body.sessions || [];
+        this.buildDays();
+      } catch (e) {
+        this.error = e.message;
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    buildDays() {
+      // Six teaching days: Sun, Mon, Tue, Wed, Thu, Sat (Friday skipped).
+      // weekStart is the Sunday returned by the backend (YYYY-MM-DD).
+      // IMPORTANT: we must work in LOCAL dates throughout.
+      // Using new Date(iso) parses as UTC midnight → toISOString() can
+      // return the previous calendar day in UTC+1 and later zones.
+      // Instead we parse the YYYY-MM-DD parts directly and use local
+      // arithmetic so the iso string always matches session_date values.
+      const labels  = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Sat'];
+      const offsets = [0, 1, 2, 3, 4, 6];
+
+      // Build todayISO in local time (not UTC).
+      const now = new Date();
+      const todayISO = [
+        now.getFullYear(),
+        String(now.getMonth() + 1).padStart(2, '0'),
+        String(now.getDate()).padStart(2, '0'),
+      ].join('-');
+
+      // Parse weekStart as local date.
+      const [sy, sm, sd] = this.weekStart.split('-').map(Number);
+      const out = [];
+      for (let i = 0; i < 6; i++) {
+        // Create a fresh local date for each offset to avoid mutation bugs.
+        const d = new Date(sy, sm - 1, sd + offsets[i]);
+        const iso = [
+          d.getFullYear(),
+          String(d.getMonth() + 1).padStart(2, '0'),
+          String(d.getDate()).padStart(2, '0'),
+        ].join('-');
+        out.push({
+          iso:       iso,
+          label:     labels[i],
+          dayNumber: d.getDate().toString(),
+          is_today:  iso === todayISO,
+        });
+      }
+      this.days = out;
+    },
+
+    // Return ALL sessions (if any) for a given (day, slot). A session matches
+    // its slot when its start_time falls within the slot window. Returns an
+    // array so multiple sessions on the same slot (e.g. COURS + TD same day)
+    // are all rendered instead of only the first one.
+    sessionsAt(iso, slot) {
+      return this.sessions.filter(s =>
+        s.date === iso
+        && s.start_time >= slot.start
+        && s.start_time < slot.end
+      );
+    },
+
+    blockStyle(sess) {
+      const colors = this.colorsFor(sess.session_type);
+      return `background: ${colors.bg};
+              color: ${colors.text};
+              border-left: 3px solid ${colors.border};`;
+    },
+
+    colorsFor(type) {
+      switch (type) {
+        case 'COURS': return { bg: '#ede9fe', text: '#4c1d95', border: '#7c3aed' };
+        case 'TD':    return { bg: '#dbeafe', text: '#1e3a5f', border: '#3b82f6' };
+        case 'TP':    return { bg: '#d1fae5', text: '#064e3b', border: '#10b981' };
+        default:      return { bg: '#f1f5f9', text: '#334155', border: '#94a3b8' };
+      }
+    },
+
+    cohortBadge(sess) {
+      // Concise label that fits in the block header:
+      //   "COURS"
+      //   "TD · A"
+      //   "TP · A1"
+      if (sess.section) return `${sess.session_type} · ${sess.section.name}`;
+      if (sess.group)   return `${sess.session_type} · ${sess.group.name}`;
+      return sess.session_type;
+    },
+
+    prevWeek()   { this.weekOffset--; this.fetchWeek(); },
+    nextWeek()   { this.weekOffset++; this.fetchWeek(); },
+    goToToday()  { this.weekOffset = 0; this.fetchWeek(); },
+
+    // Translate a 3-letter day label ('Sun', 'Mon', …) using the
+    // shared translation dictionary. Falls back to the raw label so
+    // the grid never crashes even if the key is missing.
+    translateDay(label) {
+      return (typeof t === 'function') ? t(label.toLowerCase()) : label;
+    },
+
+    openDetail(sess) {
+      this.detail = sess;
+      this.detailOpen = true;
+    },
+
+    // ----- Pattern mode -----
+    async setMode(mode) {
+      this.mode = mode;
+      if (mode === 'pattern' && this.patternUrl && this.pattern.length === 0) {
+        await this.fetchPattern();
+      }
+    },
+
+    async fetchPattern() {
+      if (!this.patternUrl) return;
+      this.loading = true; this.error = null;
+      try {
+        const res = await fetch(this.patternUrl);
+        if (!res.ok) throw new Error(`Failed to load (${res.status})`);
+        const body = await res.json();
+        this.pattern = body.sessions || [];
+      } catch (e) {
+        this.error = e.message;
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    // Return ALL pattern rows (if any) for a given (weekday, slot). Returns
+    // an array so COURS + TD that share the same weekday/slot are both shown.
+    patternSessionsAt(weekday, slot) {
+      return this.pattern.filter(p =>
+        p.weekday === weekday
+        && p.start_time >= slot.start
+        && p.start_time < slot.end
+      );
+    },
+  };
+}
+</script>
+{% endblock %}

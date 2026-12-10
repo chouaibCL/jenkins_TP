@@ -1,0 +1,419 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "My Attendance Status" %}{% endblock %}
+{% block page_title %}
+  {% if is_self %}{% trans "My Attendance Status" %}{% else %}{{ target_student_name }}{% endif %}
+{% endblock %}
+{% block page_subtitle %}
+  <p class="text-xs text-muted mt-0.5">
+    {% if is_self %}
+      {% trans "Your attendance by session type (TD / TP) for each course." %} {% trans "Exclusion threshold: 5 total absences per course (justified and unjustified combined)." %}
+    {% else %}
+      {% blocktrans with name=target_student_name %}Attendance breakdown for {{ name }}.{% endblocktrans %}
+    {% endif %}
+  </p>
+{% endblock %}
+
+{% block content %}
+<div x-data='studentStatusByType({ studentId: {{ target_student_id }} })' x-init="init()" x-cloak>
+
+  <!-- Loading skeleton -->
+  <div x-show="loading" class="space-y-4 animate-pulse">
+    <template x-for="i in 3" :key="i">
+      <div class="bg-white border border-border rounded-xl p-5">
+        <div class="h-4 bg-slate-100 rounded w-1/3 mb-4"></div>
+        <div class="grid grid-cols-2 gap-4">
+          <div class="h-20 bg-slate-50 rounded-lg"></div>
+          <div class="h-20 bg-slate-50 rounded-lg"></div>
+        </div>
+      </div>
+    </template>
+  </div>
+
+  <!-- Error state -->
+  <div x-show="!loading && error"
+       class="bg-white border border-red-200 rounded-xl px-5 py-8 text-center">
+    <p class="text-sm text-red-600" x-text="error"></p>
+    <button @click="fetchStatus()" class="mt-3 text-xs text-indigo-600 hover:underline">{% trans "Retry" %}</button>
+  </div>
+
+  <!-- Empty state -->
+  <div x-show="!loading && !error && courses.length === 0"
+       class="bg-white border border-border rounded-xl px-5 py-14 text-center">
+    <p class="text-sm font-medium text-slate-600">{% trans "No enrolled courses found." %}</p>
+    <p class="text-xs text-muted mt-1">{% trans "Status will appear once you're enrolled in at least one course." %}</p>
+  </div>
+
+  <!-- Overall status banner -->
+  <template x-if="!loading && !error && courses.length > 0 && worstState && worstState !== 'NORMAL'">
+    <div class="mb-5 px-4 py-3 rounded-xl border flex items-start gap-3"
+         :class="bannerClasses(worstState)">
+      <div class="text-sm">
+        <p class="font-semibold" x-text="bannerTitle(worstState)"></p>
+        <p class="text-xs mt-0.5" x-text="bannerSubtitle(worstState)"></p>
+      </div>
+    </div>
+  </template>
+
+  <!-- Policy info note -->
+  <div x-show="!loading && !error && courses.length > 0"
+       class="mb-4 flex items-start gap-2 text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24"
+         fill="none" stroke="currentColor" stroke-width="2"
+         stroke-linecap="round" stroke-linejoin="round" class="mt-0.5 flex-shrink-0">
+      <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/>
+      <line x1="12" y1="16" x2="12.01" y2="16"/>
+    </svg>
+    <span>
+      {% trans "Exclusion rule: a student is excluded after <strong>5 total absences</strong> in a course, regardless of whether they are justified or unjustified. Justification status is shown for information only and does not affect this count." %}
+    </span>
+  </div>
+
+  <!-- Course cards -->
+  <div x-show="!loading && !error && courses.length > 0" class="space-y-4">
+
+    <template x-for="course in courses" :key="course.course_id">
+      <div class="bg-white border rounded-xl overflow-hidden transition-colors"
+           :class="cardBorderClasses(course.overall.state)">
+
+        <!-- Card header -->
+        <div class="flex items-center justify-between px-5 py-3 border-b border-slate-100"
+             :class="cardHeaderBg(course.overall.state)">
+          <p class="text-sm font-bold text-slate-800 truncate" x-text="course.course_name"></p>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap"
+                :class="stateBadgeClasses(course.overall.state)"
+                x-text="stateLabel(course.overall.state)"></span>
+        </div>
+
+        <!-- Session type panels -->
+        <div class="px-5 py-4">
+
+          <!-- Lecture-only course (no TD/TP) -->
+          <template x-if="!course.has_td && !course.has_tp">
+            <div>
+              <p class="text-xs text-muted text-center mb-3">{% trans "Lecture (COURS) sessions only — no TD/TP." %}</p>
+              <!-- Overall total absences bar -->
+              <div class="grid grid-cols-4 gap-3 mb-3">
+                <div class="text-center">
+                  <p class="text-xs text-muted">{% trans "Present" %}</p>
+                  <p class="text-base font-semibold text-green-700" x-text="course.overall.present"></p>
+                </div>
+                <div class="text-center">
+                  <p class="text-xs text-muted">{% trans "Justified" %}</p>
+                  <p class="text-base font-semibold text-amber-600" x-text="course.overall.justified"></p>
+                </div>
+                <div class="text-center">
+                  <p class="text-xs text-muted">{% trans "Unjustified" %}</p>
+                  <p class="text-base font-semibold text-rose-600" x-text="course.overall.unjustified"></p>
+                </div>
+                <div class="text-center">
+                  <p class="text-xs text-muted font-medium">{% trans "Total Abs." %}</p>
+                  <p class="text-base font-bold"
+                     :class="totalAbsenceClass(course.overall.total_absences, course.overall.max_total)"
+                     x-text="(course.overall.total_absences || 0) + '/' + course.overall.max_total"></p>
+                </div>
+              </div>
+              <!-- Total absence bar -->
+              <div>
+                <div class="flex justify-between text-xs mb-0.5">
+                  <span class="text-muted font-medium">{% trans "Total absences (exclusion threshold)" %}</span>
+                  <span :class="(course.overall.total_absences || 0) >= course.overall.max_total ? 'text-rose-600 font-semibold' : 'text-muted'"
+                        x-text="(course.overall.total_absences || 0) + '/' + course.overall.max_total"></span>
+                </div>
+                <div class="h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                  <div class="h-full rounded-full transition-all"
+                       :class="totalAbsenceBarColor(course.overall.total_absences || 0, course.overall.max_total)"
+                       :style="'width:' + Math.min(100,((course.overall.total_absences || 0)/course.overall.max_total)*100) + '%'"></div>
+                </div>
+              </div>
+            </div>
+          </template>
+
+          <!-- TD/TP grid -->
+          <div :class="(course.has_td && course.td !== null) && (course.has_tp && course.tp !== null) ? 'grid grid-cols-1 md:grid-cols-2 gap-3' : 'grid grid-cols-1 gap-3'">
+
+            <!-- TD panel -->
+            <template x-if="course.has_td">
+              <div>
+                <template x-if="course.td !== null">
+                  <div class="rounded-lg border border-blue-100 bg-blue-50/40 p-3">
+                    <div class="flex items-center justify-between mb-2">
+                      <span class="text-xs font-bold text-blue-700 uppercase tracking-wide">TD</span>
+                      <span class="text-xs text-blue-600" x-text="course.td.total_sessions + ' séances'"></span>
+                    </div>
+                    <!-- Stats grid: present / justified / unjustified / total -->
+                    <div class="grid grid-cols-4 gap-1 mb-3">
+                      <div class="text-center">
+                        <p class="text-xs text-muted">{% trans "Present" %}</p>
+                        <p class="text-sm font-bold text-green-700" x-text="course.td.present"></p>
+                      </div>
+                      <div class="text-center">
+                        <p class="text-xs text-muted">{% trans "Justified" %}</p>
+                        <p class="text-sm font-bold text-amber-600" x-text="course.td.justified"></p>
+                      </div>
+                      <div class="text-center">
+                        <p class="text-xs text-muted">{% trans "Unjust." %}</p>
+                        <p class="text-sm font-bold text-rose-600" x-text="course.td.unjustified"></p>
+                      </div>
+                      <div class="text-center">
+                        <p class="text-xs text-muted font-medium">{% trans "Total" %}</p>
+                        <p class="text-sm font-bold"
+                           :class="totalAbsenceClass(tdTotal(course), course.overall.max_total)"
+                           x-text="tdTotal(course)"></p>
+                      </div>
+                    </div>
+                    <!-- Attendance rate -->
+                    <div class="mb-2">
+                      <div class="flex justify-between text-xs text-muted mb-0.5">
+                        <span>{% trans "Attendance" %}</span>
+                        <span x-text="course.td.attendance_rate + '%'"></span>
+                      </div>
+                      <div class="h-1.5 rounded-full bg-blue-100 overflow-hidden">
+                        <div class="h-full rounded-full bg-blue-500 transition-all"
+                             :style="'width:' + course.td.attendance_rate + '%'"></div>
+                      </div>
+                    </div>
+                    <!-- Total absence quota bar (replaces the old justified/unjustified bars) -->
+                    <div>
+                      <div class="flex justify-between text-xs mb-0.5">
+                        <span class="text-muted">{% trans "Total absences" %}</span>
+                        <span :class="tdTotal(course) >= course.overall.max_total ? 'text-rose-600 font-semibold' : 'text-muted'"
+                              x-text="tdTotal(course) + '/' + course.overall.max_total"></span>
+                      </div>
+                      <div class="h-1 rounded-full bg-slate-100 overflow-hidden">
+                        <div class="h-full rounded-full transition-all"
+                             :class="totalAbsenceBarColor(tdTotal(course), course.overall.max_total)"
+                             :style="'width:' + Math.min(100,(tdTotal(course)/course.overall.max_total)*100) + '%'"></div>
+                      </div>
+                    </div>
+                  </div>
+                </template>
+                <template x-if="course.td === null">
+                  <div class="rounded-lg border border-slate-100 bg-slate-50 p-3 flex items-center justify-center min-h-16">
+                    <p class="text-xs text-muted text-center">TD — {% trans "no section assigned yet" %}</p>
+                  </div>
+                </template>
+              </div>
+            </template>
+
+            <!-- TP panel -->
+            <template x-if="course.has_tp">
+              <div>
+                <template x-if="course.tp !== null">
+                  <div class="rounded-lg border border-purple-100 bg-purple-50/40 p-3">
+                    <div class="flex items-center justify-between mb-2">
+                      <span class="text-xs font-bold text-purple-700 uppercase tracking-wide">TP</span>
+                      <span class="text-xs text-purple-600" x-text="course.tp.total_sessions + ' séances'"></span>
+                    </div>
+                    <!-- Stats grid: present / justified / unjustified / total -->
+                    <div class="grid grid-cols-4 gap-1 mb-3">
+                      <div class="text-center">
+                        <p class="text-xs text-muted">{% trans "Present" %}</p>
+                        <p class="text-sm font-bold text-green-700" x-text="course.tp.present"></p>
+                      </div>
+                      <div class="text-center">
+                        <p class="text-xs text-muted">{% trans "Justified" %}</p>
+                        <p class="text-sm font-bold text-amber-600" x-text="course.tp.justified"></p>
+                      </div>
+                      <div class="text-center">
+                        <p class="text-xs text-muted">{% trans "Unjust." %}</p>
+                        <p class="text-sm font-bold text-rose-600" x-text="course.tp.unjustified"></p>
+                      </div>
+                      <div class="text-center">
+                        <p class="text-xs text-muted font-medium">{% trans "Total" %}</p>
+                        <p class="text-sm font-bold"
+                           :class="totalAbsenceClass(tpTotal(course), course.overall.max_total)"
+                           x-text="tpTotal(course)"></p>
+                      </div>
+                    </div>
+                    <!-- Attendance rate -->
+                    <div class="mb-2">
+                      <div class="flex justify-between text-xs text-muted mb-0.5">
+                        <span>{% trans "Attendance" %}</span>
+                        <span x-text="course.tp.attendance_rate + '%'"></span>
+                      </div>
+                      <div class="h-1.5 rounded-full bg-purple-100 overflow-hidden">
+                        <div class="h-full rounded-full bg-purple-500 transition-all"
+                             :style="'width:' + course.tp.attendance_rate + '%'"></div>
+                      </div>
+                    </div>
+                    <!-- Total absence quota bar -->
+                    <div>
+                      <div class="flex justify-between text-xs mb-0.5">
+                        <span class="text-muted">{% trans "Total absences" %}</span>
+                        <span :class="tpTotal(course) >= course.overall.max_total ? 'text-rose-600 font-semibold' : 'text-muted'"
+                              x-text="tpTotal(course) + '/' + course.overall.max_total"></span>
+                      </div>
+                      <div class="h-1 rounded-full bg-slate-100 overflow-hidden">
+                        <div class="h-full rounded-full transition-all"
+                             :class="totalAbsenceBarColor(tpTotal(course), course.overall.max_total)"
+                             :style="'width:' + Math.min(100,(tpTotal(course)/course.overall.max_total)*100) + '%'"></div>
+                      </div>
+                    </div>
+                  </div>
+                </template>
+                <template x-if="course.tp === null">
+                  <div class="rounded-lg border border-slate-100 bg-slate-50 p-3 flex items-center justify-center min-h-16">
+                    <p class="text-xs text-muted text-center">TP — {% trans "no group assigned yet" %}</p>
+                  </div>
+                </template>
+              </div>
+            </template>
+
+          </div><!-- end TD/TP grid -->
+
+          <!-- Excluded note -->
+          <template x-if="course.overall.is_excluded">
+            <p class="mt-3 text-xs text-rose-700 font-medium">
+              ⚠ {% trans "Excluded from final exam — you have reached 5 total absences in this course. Contact your Department Head if you have justification documents." %}
+            </p>
+          </template>
+
+        </div><!-- end card body -->
+      </div><!-- end card -->
+    </template>
+
+  </div><!-- end course list -->
+
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function studentStatusByType(initial) {
+  return {
+    studentId: initial.studentId,
+    courses:   [],
+    loading:   true,
+    error:     null,
+
+    async init() {
+      await this.fetchStatus();
+    },
+
+    async fetchStatus() {
+      this.loading = true;
+      this.error   = null;
+      try {
+        const res = await fetch(`/api/attendance/students/${this.studentId}/course-status-by-type/`);
+        if (!res.ok) throw new Error(`Failed to load status (${res.status})`);
+        this.courses = await res.json();
+      } catch (e) {
+        this.error = e.message;
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    // Helper: total absences for TD (justified + unjustified)
+    tdTotal(course) {
+      if (!course.td) return 0;
+      return (course.td.justified || 0) + (course.td.unjustified || 0);
+    },
+
+    // Helper: total absences for TP (justified + unjustified)
+    tpTotal(course) {
+      if (!course.tp) return 0;
+      return (course.tp.justified || 0) + (course.tp.unjustified || 0);
+    },
+
+    get worstState() {
+      const sev = { EXCLUDED: 3, WARNING_UNJUSTIFIED: 2, WARNING_JUSTIFIED: 1, NORMAL: 0 };
+      let worst = null;
+      for (const c of this.courses) {
+        const s = c.overall?.state;
+        if (!worst || (sev[s] || 0) > (sev[worst] || 0)) worst = s;
+      }
+      return worst;
+    },
+
+    stateLabel(state) {
+      const labels = {
+        NORMAL:              'Normal',
+        WARNING_JUSTIFIED:   '{% trans "Warning" %}',
+        WARNING_UNJUSTIFIED: '{% trans "Warning" %}',
+        EXCLUDED:            '{% trans "Excluded" %}',
+      };
+      return labels[state] || state || '—';
+    },
+
+    stateBadgeClasses(state) {
+      switch (state) {
+        case 'EXCLUDED':            return 'bg-rose-100 text-rose-700';
+        case 'WARNING_UNJUSTIFIED':
+        case 'WARNING_JUSTIFIED':   return 'bg-orange-100 text-orange-700';
+        default:                    return 'bg-green-100 text-green-700';
+      }
+    },
+
+    cardBorderClasses(state) {
+      switch (state) {
+        case 'EXCLUDED':            return 'border-rose-200';
+        case 'WARNING_UNJUSTIFIED':
+        case 'WARNING_JUSTIFIED':   return 'border-orange-200';
+        default:                    return 'border-border';
+      }
+    },
+
+    cardHeaderBg(state) {
+      switch (state) {
+        case 'EXCLUDED':            return 'bg-rose-50';
+        case 'WARNING_UNJUSTIFIED':
+        case 'WARNING_JUSTIFIED':   return 'bg-orange-50';
+        default:                    return 'bg-slate-50';
+      }
+    },
+
+    bannerClasses(state) {
+      switch (state) {
+        case 'EXCLUDED':            return 'border-rose-200 bg-rose-50 text-rose-900';
+        case 'WARNING_UNJUSTIFIED':
+        case 'WARNING_JUSTIFIED':   return 'border-orange-200 bg-orange-50 text-orange-900';
+        default:                    return 'border-border bg-white';
+      }
+    },
+
+    bannerTitle(state) {
+      switch (state) {
+        case 'EXCLUDED':
+          return "{% trans 'You are excluded from at least one course.' %}";
+        case 'WARNING_UNJUSTIFIED':
+        case 'WARNING_JUSTIFIED':
+          return "{% trans 'You are approaching the absence limit.' %}";
+        default:
+          return '';
+      }
+    },
+
+    bannerSubtitle(state) {
+      switch (state) {
+        case 'EXCLUDED':
+          // NEW POLICY: justified absences still count. No misleading message.
+          return "{% trans 'You have reached 5 total absences in at least one course. Contact your Department Head for more information.' %}";
+        case 'WARNING_UNJUSTIFIED':
+        case 'WARNING_JUSTIFIED':
+          return "{% trans 'One more absence will exclude you from the final exam in at least one course. Justification status does not affect the exclusion count.' %}";
+        default:
+          return '';
+      }
+    },
+
+    // NEW: single bar color based on total absences
+    totalAbsenceBarColor(count, max) {
+      if (count >= max)       return 'bg-rose-500';
+      if (count >= max - 1)   return 'bg-orange-400';
+      if (count >= max - 2)   return 'bg-amber-400';
+      return 'bg-slate-300';
+    },
+
+    // NEW: text color class for total absence count
+    totalAbsenceClass(count, max) {
+      if (count >= max)       return 'text-rose-600';
+      if (count >= max - 1)   return 'text-orange-600';
+      return 'text-slate-700';
+    },
+  };
+}
+</script>
+{% endblock %}

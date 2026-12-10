@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{#
+  session_attendance.html — DEPRECATED
+  Manual attendance has been replaced by QR-code-only attendance.
+  This template is kept as a safety net; the view redirects before it renders.
+  If somehow reached, it redirects the browser to the QR attendance page.
+#}
+
+{% block title %}{% trans "Redirecting…" %}{% endblock %}
+
+{% block content %}
+<div style="display:flex;align-items:center;justify-content:center;min-height:60vh;">
+  <div style="text-align:center;max-width:420px;padding:2rem;">
+    <div style="width:3.5rem;height:3.5rem;background:#e0e7ff;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 1.25rem;">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="#4f46e5" style="width:1.75rem;height:1.75rem;">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5zM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5zM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0113.5 9.375v-4.5z"/>
+        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5z"/>
+      </svg>
+    </div>
+    <h2 style="font-size:1.1rem;font-weight:700;color:#1e293b;margin:0 0 .5rem;">{% trans "Attendance is now QR-only" %}</h2>
+    <p style="color:#64748b;font-size:.875rem;line-height:1.6;margin:0 0 1.5rem;">
+      {% trans "Manual attendance has been replaced by QR-code scanning. Redirecting you to the QR attendance page…" %}
+    </p>
+    <a href="/attendance/qr/" style="display:inline-block;padding:.6rem 1.4rem;background:#4f46e5;color:#fff;border-radius:8px;font-size:.875rem;font-weight:600;text-decoration:none;">
+      {% trans "Go to QR Attendance" %}
+    </a>
+  </div>
+</div>
+
+<script>
+  // Auto-redirect after 1.5 seconds — the view should have already redirected,
+  // but this is a safety net if somehow the template is rendered.
+  setTimeout(function() {
+    window.location.href = '/attendance/qr/';
+  }, 1500);
+</script>
+{% endblock %}

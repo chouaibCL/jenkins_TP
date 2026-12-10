@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Employee Users" %}{% endblock %}
+{% block page_title %}{% trans "Employee Users" %}{% endblock %}
+{% block nav_emp_users %}active{% endblock %}
+
+{% block extra_head %}
+<style>
+  .emp-table { width:100%; border-collapse:collapse; }
+  .emp-table th { padding:.625rem 1rem; text-align:start; font-size:.72rem; font-weight:600; text-transform:uppercase; letter-spacing:.05em; color:#64748b; background:#f8fafc; border-bottom:1px solid #e2e8f0; }
+  .emp-table td { padding:.75rem 1rem; border-bottom:1px solid #f1f5f9; font-size:.875rem; vertical-align:middle; }
+  .emp-table tr:last-child td { border-bottom:none; }
+  .emp-table tr:hover td { background:#f8fafc; }
+  .badge { display:inline-flex; align-items:center; padding:.15rem .5rem; border-radius:.25rem; font-size:.72rem; font-weight:600; }
+  .badge-guard   { background:#ede9fe; color:#7c3aed; }
+  .badge-staff   { background:#f0f9ff; color:#0369a1; }
+  .stat-pill { display:inline-flex; align-items:center; gap:.25rem; padding:.2rem .5rem; border-radius:.375rem; font-size:.78rem; font-weight:600; }
+  .stat-present  { background:#ecfdf5; color:#059669; }
+  .stat-absent   { background:#fef2f2; color:#dc2626; }
+  .stat-late     { background:#fffbeb; color:#d97706; }
+
+  /* modal */
+  .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center; z-index:100; }
+  .modal-box { background:#fff; border-radius:.75rem; padding:1.75rem; width:100%; max-width:26rem; box-shadow:0 20px 60px rgba(0,0,0,.2); }
+  .form-row { margin-bottom:1rem; }
+  .form-row label { display:block; font-size:.8rem; font-weight:500; color:#374151; margin-bottom:.35rem; }
+  .form-row input, .form-row select { width:100%; padding:.5rem .75rem; border:1px solid #d1d5db; border-radius:.5rem; font-size:.875rem; color:#1e293b; box-sizing:border-box; }
+  .form-row input:focus, .form-row select:focus { outline:2px solid #6366f1; border-color:transparent; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;flex-wrap:wrap;gap:.75rem;">
+  <div>
+    <h1 style="font-size:1.2rem;font-weight:700;color:#1e293b;margin:0;">{% trans "Employee Users" %}</h1>
+    <p style="color:#64748b;font-size:.8rem;margin:.2rem 0 0;">{{ total }} {% trans "active employee(s) · last 30 days stats" %}</p>
+  </div>
+  <button onclick="document.getElementById('createModal').style.display='flex'"
+    style="padding:.5rem 1.1rem;background:#4f46e5;color:#fff;border:none;border-radius:.5rem;font-size:.875rem;font-weight:600;cursor:pointer;">
+    + {% trans "Add Employee" %}
+  </button>
+</div>
+
+{% if messages %}
+{% for msg in messages %}
+<div style="padding:.75rem 1rem;border-radius:.5rem;margin-bottom:1rem;background:{% if msg.tags == 'error' %}#fef2f2{% elif msg.tags == 'warning' %}#fffbeb{% else %}#ecfdf5{% endif %};color:{% if msg.tags == 'error' %}#dc2626{% elif msg.tags == 'warning' %}#d97706{% else %}#059669{% endif %};">
+  {{ msg }}
+</div>
+{% endfor %}
+{% endif %}
+
+<div style="background:#fff;border:1px solid #e2e8f0;border-radius:.75rem;overflow:hidden;">
+  {% if rows %}
+  <table class="emp-table">
+    <thead>
+      <tr>
+        <th>{% trans "Name" %}</th>
+        <th>{% trans "Type" %}</th>
+        <th>{% trans "Job Title" %}</th>
+        <th style="text-align:center;">{% trans "Present" %}</th>
+        <th style="text-align:center;">{% trans "Late" %}</th>
+        <th style="text-align:center;">{% trans "Absent" %}</th>
+        <th style="text-align:end;">{% trans "Actions" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td>
+          <div style="display:flex;align-items:center;gap:.625rem;">
+            <div style="width:2rem;height:2rem;border-radius:50%;background:#4f46e5;color:#fff;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;flex-shrink:0;">
+              {{ row.user.first_name|first|upper }}{{ row.user.last_name|first|upper }}
+            </div>
+            <div>
+              <p style="margin:0;font-weight:600;color:#1e293b;">{{ row.user.get_full_name }}</p>
+              <p style="margin:0;font-size:.75rem;color:#94a3b8;">{{ row.user.username }}</p>
+            </div>
+          </div>
+        </td>
+        <td>
+          {% if row.user.employee_profile.is_guard %}
+            <span class="badge badge-guard">{% trans "Guard" %}</span>
+          {% else %}
+            <span class="badge badge-staff">{% trans "Staff" %}</span>
+          {% endif %}
+        </td>
+        <td style="color:#64748b;">{{ row.user.employee_profile.job_title|default:"—" }}</td>
+        <td style="text-align:center;"><span class="stat-pill stat-present">✓ {{ row.present_count }}</span></td>
+        <td style="text-align:center;"><span class="stat-pill stat-late">⏱ {{ row.late_count }}</span></td>
+        <td style="text-align:center;"><span class="stat-pill stat-absent">✗ {{ row.absent_count }}</span></td>
+        <td style="text-align:end;">
+          <a href="{% url 'employees:employee_detail_user' row.user.pk %}"
+             style="font-size:.8rem;color:#4f46e5;text-decoration:none;font-weight:500;">{% trans "View" %} →</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div style="padding:3rem;text-align:center;color:#94a3b8;">
+    <p style="font-size:2rem;margin:0;">👤</p>
+    <p style="margin:.5rem 0 0;">{% trans "No employees yet. Click "Add Employee" to get started." %}</p>
+  </div>
+  {% endif %}
+</div>
+
+
+<!-- ── Create Employee Modal ── -->
+<div id="createModal" style="display:none;" class="modal-backdrop"
+     onclick="if(event.target===this)this.style.display='none'">
+  <div class="modal-box">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem;">
+      <h2 style="font-size:1rem;font-weight:700;color:#1e293b;margin:0;">{% trans "Add Employee" %}</h2>
+      <button onclick="document.getElementById('createModal').style.display='none'"
+        style="background:none;border:none;font-size:1.25rem;color:#94a3b8;cursor:pointer;">✕</button>
+    </div>
+    <form method="post" action="{% url 'employees:create_employee' %}">
+      {% csrf_token %}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem;">
+        <div class="form-row">
+          <label>{% trans "First Name" %} *</label>
+          <input type="text" name="first_name" required>
+        </div>
+        <div class="form-row">
+          <label>{% trans "Last Name" %} *</label>
+          <input type="text" name="last_name" required>
+        </div>
+      </div>
+      <div class="form-row">
+        <label>{% trans "Username" %} *</label>
+        <input type="text" name="username" required autocomplete="off">
+      </div>
+      <div class="form-row">
+        <label>{% trans "Password" %} *</label>
+        <input type="password" name="password" required autocomplete="new-password">
+      </div>
+      <div class="form-row">
+        <label>{% trans "Job Title" %}</label>
+        <input type="text" name="job_title" placeholder="{% trans 'e.g. Library Staff, Security Guard…' %}">
+      </div>
+      <div class="form-row">
+        <label>{% trans "Employee Type" %}</label>
+        <select name="is_guard">
+          <option value="0">{% trans "Regular Staff" %} (08:00–16:30)</option>
+          <option value="1">{% trans "Guard" %} (shift-based)</option>
+        </select>
+      </div>
+      <button type="submit"
+        style="width:100%;padding:.625rem;background:#4f46e5;color:#fff;border:none;border-radius:.5rem;font-size:.875rem;font-weight:600;cursor:pointer;margin-top:.5rem;">
+        {% trans "Create Employee" %}
+      </button>
+    </form>
+  </div>
+</div>
+{% endblock %}

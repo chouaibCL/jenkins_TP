@@ -1,0 +1,869 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "My Justifications" %}{% endblock %}
+{% block page_title %}{% trans "My Justifications" %}{% endblock %}
+{% block page_subtitle %}
+  <p class="text-xs text-muted mt-0.5">
+    {% if is_teacher %}
+      {% trans "Submit justifications for your absences or lateness to your department." %}
+    {% else %}
+      {% trans "View your absences and submit justification documents." %}
+    {% endif %}
+  </p>
+{% endblock %}
+{% block nav_my_justifications %}active{% endblock %}
+
+{% block extra_head %}
+<style>
+  /* Print styles */
+  @media print {
+    nav, header, .no-print, button, .filter-tabs, .action-buttons, .print-hide {
+      display: none !important;
+    }
+    body, main, .container, .bg-white {
+      background: white !important;
+      padding: 0 !important;
+      margin: 0 !important;
+    }
+    .print-show {
+      display: block !important;
+    }
+    .border, .border-border {
+      border: 1px solid #ddd !important;
+    }
+    img {
+      max-width: 100% !important;
+      page-break-inside: avoid;
+    }
+    .print-break {
+      page-break-before: always;
+    }
+  }
+  
+  /* Image preview modal */
+  .image-modal {
+    display: none;
+    position: fixed;
+    z-index: 1000;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0,0,0,0.9);
+    cursor: pointer;
+  }
+  .image-modal img {
+    margin: auto;
+    display: block;
+    max-width: 90%;
+    max-height: 90%;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+  }
+  .image-modal.show {
+    display: flex;
+  }
+  .close-modal {
+    position: absolute;
+    top: 20px;
+    right: 35px;
+    color: #f1f1f1;
+    font-size: 40px;
+    font-weight: bold;
+    cursor: pointer;
+    z-index: 1001;
+  }
+  .close-modal:hover {
+    color: #bbb;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div x-data="myJustifications()" x-init="init()" x-cloak>
+
+  <!-- ── Actions row with Print Button ───────────────────────────── -->
+  <div class="flex items-center justify-between mb-4 flex-wrap gap-3">
+    <!-- Filter tabs -->
+    <div class="flex items-center gap-1 bg-white border border-border rounded-lg p-1">
+      <template x-for="tab in tabs" :key="tab.value">
+        <button @click="filter = tab.value"
+                class="px-3 py-1.5 text-xs font-medium rounded-md transition-colors"
+                :class="filter === tab.value
+                  ? 'bg-indigo-600 text-white'
+                  : 'text-slate-600 hover:bg-slate-100'"
+                x-text="tab.label">
+        </button>
+      </template>
+    </div>
+    
+    <!-- Print button -->
+    <button @click="printPage()"
+            class="px-4 py-2 text-xs font-semibold text-slate-600 bg-white border border-border rounded-lg hover:bg-slate-50 transition-colors flex items-center gap-1.5 shadow-sm">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4">
+        <path fill-rule="evenodd" d="M5 2.75C5 1.784 5.784 1 6.75 1h6.5c.966 0 1.75.784 1.75 1.75V3h.75A2.25 2.25 0 0118 5.25v6.5A2.25 2.25 0 0115.75 14h-.75v.75A2.25 2.25 0 0112.75 17h-6.5A2.25 2.25 0 014 14.75V14h-.75A2.25 2.25 0 011 11.75v-6.5A2.25 2.25 0 013.25 3H4V2.75zM4 4.5h12a.75.75 0 01.75.75v6.5a.75.75 0 01-.75.75h-.75v-1.5a2.25 2.25 0 00-2.25-2.25h-6.5A2.25 2.25 0 004 11.75v1.5h-.75a.75.75 0 01-.75-.75v-6.5A.75.75 0 014 4.5zm2.5 7.5a.75.75 0 00-.75.75v2.5c0 .414.336.75.75.75h7a.75.75 0 00.75-.75v-2.5a.75.75 0 00-.75-.75h-7z" clip-rule="evenodd"/>
+      </svg>
+      {% trans "Print" %}
+    </button>
+  </div>
+
+  <!-- ── Loading ───────────────────────────────── -->
+  <div x-show="loading" class="space-y-3">
+    <template x-for="i in 4" :key="i">
+      <div class="bg-white border border-border rounded-lg p-5 animate-pulse">
+        <div class="h-4 bg-slate-100 rounded w-1/3 mb-3"></div>
+        <div class="h-3 bg-slate-100 rounded w-2/3 mb-2"></div>
+        <div class="h-3 bg-slate-100 rounded w-1/2"></div>
+      </div>
+    </template>
+  </div>
+
+  <!-- ── Error ─────────────────────────────────── -->
+  <div x-show="!loading && error" class="bg-white border border-red-200 rounded-lg px-5 py-8 text-center">
+    <p class="text-sm text-red-600" x-text="error"></p>
+    <button @click="init()" class="mt-3 text-xs text-indigo-600 hover:underline">{% trans "Retry" %}</button>
+  </div>
+
+  <!-- ── Empty ─────────────────────────────────── -->
+  <div x-show="!loading && !error && filteredItems.length === 0"
+       class="bg-white border border-border rounded-lg px-5 py-14 text-center">
+    <svg xmlns="http://www.w3.org/2000/svg" class="mx-auto mb-3 text-slate-300" style="width:3rem;height:3rem;" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+    </svg>
+    <p class="text-sm font-medium text-slate-600">
+      {% if is_teacher %}{% trans "No punctuality logs found." %}{% else %}{% trans "No absences found." %}{% endif %}
+    </p>
+    <p class="text-xs text-muted mt-1">
+      {% if is_teacher %}
+        {% trans "Your attendance logs will appear here. Use the button below to submit a new justification." %}
+      {% else %}
+        {% trans "Great job maintaining your attendance!" %}
+      {% endif %}
+    </p>
+  </div>
+
+  <!-- ── Items ─────────────────────────────────── -->
+  <div x-show="!loading && !error && filteredItems.length > 0" class="space-y-3">
+    <template x-for="item in filteredItems" :key="item.record_id || item.log_id || item.date">
+      <div class="bg-white border rounded-lg p-5 transition-shadow hover:shadow-sm"
+           :class="item.justification && item.justification.status === 'APPROVED'
+             ? 'border-green-200'
+             : (item.justification && item.justification.status === 'REJECTED'
+               ? 'border-rose-200'
+               : 'border-border')">
+
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-semibold text-slate-800" x-text="item.module_name || 'General Absence'"></p>
+            <p class="text-xs text-muted mt-0.5">
+              <span>{% trans "Date:" %}</span>
+              <span x-text="formatDate(item.date)" class="font-medium text-slate-600 ml-1"></span>
+              <template x-if="item.session_type">
+                <span class="ml-2 px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-xs" x-text="item.session_type"></span>
+              </template>
+            </p>
+          </div>
+          <div class="flex flex-col items-end gap-1.5 shrink-0">
+            <span class="px-2 py-0.5 rounded text-xs font-medium"
+                  :class="absenceBadgeClass(item.absence_status)"
+                  x-text="absenceBadgeLabel(item.absence_status)"></span>
+            <template x-if="item.justification">
+              <span class="px-2 py-0.5 rounded text-xs font-medium"
+                    :class="statusBadgeClass(item.justification.status)"
+                    x-text="statusBadgeLabel(item.justification.status)">
+              </span>
+            </template>
+            <template x-if="!item.justification">
+              <span class="px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-500">
+                {% trans "No justification" %}
+              </span>
+            </template>
+          </div>
+        </div>
+
+        <!-- Justification details (when submitted) -->
+        <template x-if="item.justification">
+          <div class="mt-2 pt-3 border-t border-border space-y-2">
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+              <div>
+                <p class="text-muted mb-0.5">{% trans "Type" %}</p>
+                <p class="font-medium text-slate-700" x-text="kindLabel(item.justification.kind)"></p>
+              </div>
+              <div>
+                <p class="text-muted mb-0.5">{% trans "Status" %}</p>
+                <span class="inline-flex px-1.5 py-0.5 rounded text-xs font-semibold"
+                      :class="statusBadgeClass(item.justification.status)"
+                      x-text="statusBadgeLabel(item.justification.status)"></span>
+              </div>
+              <div>
+                <p class="text-muted mb-0.5">{% trans "Submitted" %}</p>
+                <p class="font-medium text-slate-700" x-text="formatDateTime(item.justification.created_at)"></p>
+              </div>
+              <template x-if="item.justification.reviewed_at">
+                <div>
+                  <p class="text-muted mb-0.5">{% trans "Response date" %}</p>
+                  <p class="font-medium text-slate-700" x-text="formatDateTime(item.justification.reviewed_at)"></p>
+                </div>
+              </template>
+              
+              <!-- Document preview - IMAGE or LINK -->
+              <template x-if="item.justification.document_url">
+                <div class="col-span-2">
+                  <p class="text-muted mb-0.5">{% trans "Document" %}</p>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <!-- Check if it's an image by extension -->
+                    <template x-if="isImageFile(item.justification.document_url)">
+                      <div class="relative group">
+                        <img :src="item.justification.document_url" 
+                             alt="Document preview" 
+                             class="w-20 h-20 object-cover rounded-lg border border-border cursor-pointer hover:opacity-80 transition-opacity"
+                             @click="showImagePreview(item.justification.document_url)">
+                        <button @click="showImagePreview(item.justification.document_url)"
+                                class="absolute inset-0 flex items-center justify-center bg-black bg-opacity-0 group-hover:bg-opacity-30 transition-all rounded-lg">
+                          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="white" class="w-6 h-6 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <path d="M10 12.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5z"/>
+                            <path fill-rule="evenodd" d="M.664 10.59a1.651 1.651 0 010-1.186A10.004 10.004 0 0110 3c4.257 0 7.893 2.66 9.336 6.41.147.381.146.804 0 1.186A10.004 10.004 0 0110 17c-4.257 0-7.893-2.66-9.336-6.41zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clip-rule="evenodd"/>
+                          </svg>
+                        </button>
+                      </div>
+                    </template>
+                    <template x-if="!isImageFile(item.justification.document_url)">
+                      <a :href="item.justification.document_url" target="_blank"
+                         class="text-indigo-600 hover:underline text-xs font-medium flex items-center gap-1">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" class="w-4 h-4">
+                          <path d="M3 3.5A1.5 1.5 0 014.5 2h4.879a1.5 1.5 0 011.06.44l2.122 2.12A1.5 1.5 0 0113 5.622V12.5a1.5 1.5 0 01-1.5 1.5h-7A1.5 1.5 0 013 12.5v-9z"/>
+                        </svg>
+                        {% trans "View file" %} <span class="text-slate-400 text-xs" x-text="getFileExtension(item.justification.document_url)"></span>
+                      </a>
+                    </template>
+                  </div>
+                </div>
+              </template>
+            </div>
+            
+            <template x-if="item.justification.note">
+              <div class="px-3 py-2 rounded-md bg-slate-50 border border-border text-xs text-slate-700">
+                <p class="text-muted mb-0.5">{% trans "Your explanation" %}</p>
+                <p x-text="cleanNote(item.justification.note)"></p>
+              </div>
+            </template>
+            
+            <!-- Department Response Block -->
+            <template x-if="item.justification.status === 'APPROVED' || item.justification.status === 'REJECTED'">
+              <div class="px-3 py-2 rounded-md border text-xs"
+                   :class="item.justification.status === 'APPROVED'
+                     ? 'bg-green-50 border-green-200 text-green-900'
+                     : 'bg-rose-50 border-rose-200 text-rose-900'">
+                <div class="flex items-center justify-between mb-1.5">
+                  <div class="flex items-center gap-1.5 font-semibold">
+                    <template x-if="item.justification.status === 'APPROVED'">
+                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" class="w-3.5 h-3.5 text-green-600">
+                        <path fill-rule="evenodd" d="M12.416 3.376a.75.75 0 01.208 1.04l-5 7.5a.75.75 0 01-1.154.114l-3-3a.75.75 0 011.06-1.06l2.353 2.353 4.493-6.74a.75.75 0 011.04-.207z" clip-rule="evenodd"/>
+                      </svg>
+                    </template>
+                    <template x-if="item.justification.status === 'REJECTED'">
+                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" class="w-3.5 h-3.5 text-rose-600">
+                        <path d="M5.28 4.22a.75.75 0 00-1.06 1.06L6.94 8l-2.72 2.72a.75.75 0 101.06 1.06L8 9.06l2.72 2.72a.75.75 0 101.06-1.06L9.06 8l2.72-2.72a.75.75 0 00-1.06-1.06L8 6.94 5.28 4.22z"/>
+                      </svg>
+                    </template>
+                    <span x-text="item.justification.status === 'APPROVED' ? '{% trans "Department Response — Approved" %}' : '{% trans "Department Response — Rejected" %}'"></span>
+                  </div>
+                  <template x-if="item.justification.reviewed_at">
+                    <span class="text-xs opacity-75 font-normal" x-text="formatDateTime(item.justification.reviewed_at)"></span>
+                  </template>
+                </div>
+                <template x-if="item.justification.reviewer_name">
+                  <p class="text-xs opacity-70 mb-1">
+                    {% trans "By:" %} <span class="font-medium" x-text="item.justification.reviewer_name"></span>
+                  </p>
+                </template>
+                <template x-if="item.justification.review_note">
+                  <p class="leading-relaxed" x-text="item.justification.review_note"></p>
+                </template>
+                <template x-if="!item.justification.review_note">
+                  <p class="opacity-60 italic"
+                     x-text="item.justification.status === 'APPROVED' ? '{% trans "No additional note from department." %}' : '{% trans "No reason provided." %}'">
+                  </p>
+                </template>
+              </div>
+            </template>
+          </div>
+        </template>
+
+        <!-- Action button -->
+        <div class="mt-3 flex justify-end">
+          <template x-if="!item.justification || item.justification.status === 'REJECTED'">
+            <button @click="openModal(item)"
+                    class="px-3 py-1.5 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition-colors flex items-center gap-1.5">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" class="w-3.5 h-3.5">
+                <path d="M8.75 3.75a.75.75 0 00-1.5 0v3.5h-3.5a.75.75 0 000 1.5h3.5v3.5a.75.75 0 001.5 0v-3.5h3.5a.75.75 0 000-1.5h-3.5v-3.5z"/>
+              </svg>
+              <template x-if="!item.justification">
+                <span>{% trans "Submit Justification" %}</span>
+              </template>
+              <template x-if="item.justification && item.justification.status === 'REJECTED'">
+                <span>{% trans "Resubmit Justification" %}</span>
+              </template>
+            </button>
+          </template>
+          <template x-if="item.justification && item.justification.status === 'PENDING'">
+            <span class="px-3 py-1.5 text-xs text-amber-700 bg-amber-50 rounded-lg border border-amber-200 flex items-center gap-1">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" class="w-3.5 h-3.5">
+                <path fill-rule="evenodd" d="M1 8a7 7 0 1114 0A7 7 0 011 8zm7.75-4.25a.75.75 0 00-1.5 0V8c0 .414.336.75.75.75h3.25a.75.75 0 000-1.5h-2.5V3.75z" clip-rule="evenodd"/>
+              </svg>
+              {% trans "Awaiting department review" %}
+            </span>
+          </template>
+          <template x-if="item.justification && item.justification.status === 'APPROVED'">
+            <span class="px-3 py-1.5 text-xs text-green-700 bg-green-50 rounded-lg border border-green-200 flex items-center gap-1">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" class="w-3.5 h-3.5">
+                <path fill-rule="evenodd" d="M12.416 3.376a.75.75 0 01.208 1.04l-5 7.5a.75.75 0 01-1.154.114l-3-3a.75.75 0 011.06-1.06l2.353 2.353 4.493-6.74a.75.75 0 011.04-.207z" clip-rule="evenodd"/>
+              </svg>
+              {% trans "Absence justified ✓" %}
+            </span>
+          </template>
+        </div>
+
+      </div>
+    </template>
+  </div>
+
+  <!-- ── Image Preview Modal ───────────────────────────── -->
+  <div id="imagePreviewModal" class="image-modal" @click="closeImagePreview()">
+    <span class="close-modal" @click="closeImagePreview()">&times;</span>
+    <img id="previewImage" src="" alt="Document preview">
+  </div>
+
+  <!-- ── Justification Submit Modal ───────────────────── -->
+  <div x-show="modalOpen"
+       x-transition:enter="transition ease-out duration-200"
+       x-transition:enter-start="opacity-0"
+       x-transition:enter-end="opacity-100"
+       x-transition:leave="transition ease-in duration-150"
+       x-transition:leave-start="opacity-100"
+       x-transition:leave-end="opacity-0"
+       class="fixed inset-0 z-50 flex items-center justify-center p-4"
+       style="background:rgba(0,0,0,.45);">
+    <div @click.stop
+         x-transition:enter="transition ease-out duration-200"
+         x-transition:enter-start="opacity-0 scale-95"
+         x-transition:enter-end="opacity-100 scale-100"
+         class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden">
+
+      <div class="px-6 py-4 border-b border-border flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold text-slate-800">
+            <span x-show="!modalItem?.justification">{% trans "Submit Justification" %}</span>
+            <span x-show="modalItem?.justification?.status === 'REJECTED'">{% trans "Resubmit Justification" %}</span>
+          </h2>
+          <p class="text-xs text-muted mt-0.5" x-text="modalItem ? formatDate(modalItem.date) : ''"></p>
+        </div>
+        <button @click="closeModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-5 h-5">
+            <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="px-6 py-5 space-y-4">
+
+        <!-- Auto-filled info summary -->
+        <div class="grid grid-cols-2 gap-3 text-xs bg-slate-50 border border-border rounded-xl p-3">
+          <div>
+            <p class="text-muted mb-0.5">{% trans "Name" %}</p>
+            <p class="font-medium text-slate-700">{{ user_full_name }}</p>
+          </div>
+          <div>
+            <p class="text-muted mb-0.5">{% trans "Absence date" %}</p>
+            <template x-if="isNewModal">
+              <input type="date" x-model="form.absenceDate"
+                     class="w-full px-2 py-1 text-sm border border-border rounded bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500">
+            </template>
+            <template x-if="!isNewModal">
+              <p class="font-medium text-slate-700" x-text="modalItem ? formatDate(modalItem.date) : ''"></p>
+            </template>
+          </div>
+          <template x-if="modalItem && modalItem.module_name && modalItem.module_name !== '—'">
+            <div>
+              <p class="text-muted mb-0.5">{% trans "Module" %}</p>
+              <p class="font-medium text-slate-700" x-text="modalItem.module_name"></p>
+            </div>
+          </template>
+          <div>
+            <p class="text-muted mb-0.5">{% trans "Submission date" %}</p>
+            <p class="font-medium text-slate-700" x-text="todayFormatted()"></p>
+          </div>
+        </div>
+
+        <!-- Type select -->
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1.5">
+            {% trans "Justification type" %} <span class="text-rose-500">*</span>
+          </label>
+          <select x-model="form.kind"
+                  class="w-full border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+            <option value="">{% trans "— Select type —" %}</option>
+            <option value="MEDICAL">{% trans "Medical" %}</option>
+            <option value="ADMINISTRATIVE">{% trans "Administrative" %}</option>
+            <option value="FAMILY">{% trans "Family emergency" %}</option>
+            <option value="OTHER">{% trans "Other" %}</option>
+          </select>
+        </div>
+
+        <!-- Explanation textarea -->
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1.5">{% trans "Explanation" %}</label>
+          <textarea x-model="form.note" rows="3"
+                    placeholder="{% trans 'Describe the reason for your absence or lateness…' %}"
+                    class="w-full border border-border rounded-lg px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          </textarea>
+        </div>
+
+        <!-- File upload with preview -->
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1.5">
+            {% trans "Supporting document" %} <span class="text-muted font-normal">({% trans "optional" %})</span>
+          </label>
+          <div class="relative border-2 border-dashed border-border rounded-xl p-4 text-center hover:border-indigo-400 transition-colors cursor-pointer"
+               :class="form.document ? 'border-indigo-300 bg-indigo-50' : 'bg-slate-50'">
+            <input type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                   @change="handleFile($event)"
+                   class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+            <template x-if="!form.document">
+              <div>
+                <svg xmlns="http://www.w3.org/2000/svg" class="mx-auto mb-1 text-slate-400" style="width:1.5rem;height:1.5rem;" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/>
+                </svg>
+                <p class="text-xs text-muted">{% trans "Click to upload (PDF, JPG, PNG, DOC — max 10MB)" %}</p>
+              </div>
+            </template>
+            <template x-if="form.document">
+              <div class="flex items-center gap-3 justify-center flex-wrap">
+                <!-- Image preview for selected file -->
+                <template x-if="form.document.type.startsWith('image/')">
+                  <img :src="form.documentPreview" class="w-16 h-16 object-cover rounded-lg border border-indigo-300">
+                </template>
+                <div class="flex items-center gap-2">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-5 h-5 text-indigo-600">
+                    <path fill-rule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4z" clip-rule="evenodd"/>
+                  </svg>
+                  <span class="text-xs font-medium text-indigo-700" x-text="form.document.name"></span>
+                  <button type="button" @click.stop="form.document = null; form.documentPreview = null"
+                          class="text-rose-400 hover:text-rose-600 ml-1 text-sm leading-none">✕</button>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+
+        <!-- Error display -->
+        <template x-if="formError">
+          <div class="px-3 py-2 rounded-lg bg-red-50 border border-red-200">
+            <p class="text-xs text-red-700" x-text="formError"></p>
+          </div>
+        </template>
+      </div>
+
+      <div class="px-6 py-4 border-t border-border flex justify-end gap-3">
+        <button @click="closeModal()"
+                :disabled="submitting"
+                class="px-4 py-2 text-sm font-medium text-slate-600 bg-white border border-border rounded-lg hover:bg-slate-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+          {% trans "Cancel" %}
+        </button>
+        <button @click="submitJustification()"
+                :disabled="submitting || !form.kind"
+                class="px-5 py-2 text-sm font-semibold text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                :class="submitting ? 'bg-indigo-400' : 'bg-indigo-600 hover:bg-indigo-700'">
+          <span x-show="!submitting" class="flex items-center gap-2">
+            {% trans "Submit to Department" %}
+          </span>
+          <span x-show="submitting" class="flex items-center gap-2">
+            <svg class="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            {% trans "Submitting…" %}
+          </span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Toast notification ────────────────────── -->
+  <div x-show="toast" x-cloak x-transition.duration.300ms
+      class="fixed bottom-6 right-6 max-w-sm z-[60] bg-white rounded-xl shadow-2xl border-l-4 p-4"
+      :class="toast && toast.ok ? 'border-green-500' : 'border-red-500'">
+    <template x-if="toast">
+      <div class="flex items-start gap-3">
+        <div class="flex-shrink-0">
+          <template x-if="toast.ok">
+            <div class="w-8 h-8 rounded-full bg-green-100 flex items-center justify-center">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-5 h-5 text-green-600">
+                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clip-rule="evenodd"/>
+              </svg>
+            </div>
+          </template>
+          <template x-if="!toast.ok">
+            <div class="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-5 h-5 text-red-600">
+                <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-5a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0110 5zm0 10a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd"/>
+              </svg>
+            </div>
+          </template>
+        </div>
+        <div class="flex-1">
+          <p class="text-sm font-semibold text-slate-800" x-text="toast.title"></p>
+          <p class="text-xs text-slate-600 mt-0.5" x-text="toast.message"></p>
+          <p class="text-xs text-amber-600 mt-1 font-medium" x-show="toast.ok && toast.message.includes('department head')">
+            {% trans "⏳ The department head will review your submission shortly." %}
+          </p>
+        </div>
+        <button @click="toast = null" class="text-slate-400 hover:text-slate-600 transition-colors">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4">
+            <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z"/>
+          </svg>
+        </button>
+      </div>
+    </template>
+  </div>
+
+</div>
+
+<script>
+function myJustifications() {
+  return {
+    items: [],
+    loading: true,
+    error: null,
+    filter: 'all',
+    toast: null,
+
+    // Modal state
+    modalOpen: false,
+    modalItem: null,
+    isNewModal: false,
+    submitting: false,
+    formError: null,
+    form: { kind: '', note: '', document: null, documentPreview: null, absenceDate: '' },
+
+    tabs: [
+      { value: 'all',      label: '{% trans "All" %}' },
+      { value: 'none',     label: '{% trans "No justification" %}' },
+      { value: 'PENDING',  label: '{% trans "Pending" %}' },
+      { value: 'APPROVED', label: '{% trans "Approved" %}' },
+      { value: 'REJECTED', label: '{% trans "Rejected" %}' },
+    ],
+
+    get stats() {
+      return {
+        total:    this.items.length,
+        pending:  this.items.filter(i => i.justification?.status === 'PENDING').length,
+        approved: this.items.filter(i => i.justification?.status === 'APPROVED').length,
+        rejected: this.items.filter(i => i.justification?.status === 'REJECTED').length,
+      };
+    },
+
+    get filteredItems() {
+      if (this.filter === 'all')  return this.items;
+      if (this.filter === 'none') return this.items.filter(i => !i.justification);
+      return this.items.filter(i => i.justification?.status === this.filter);
+    },
+
+    // Print function
+    printPage() {
+      window.print();
+    },
+
+    // Image preview functions
+    showImagePreview(url) {
+      const modal = document.getElementById('imagePreviewModal');
+      const img = document.getElementById('previewImage');
+      img.src = url;
+      modal.classList.add('show');
+    },
+
+    closeImagePreview() {
+      const modal = document.getElementById('imagePreviewModal');
+      modal.classList.remove('show');
+    },
+
+    // Check if file is an image
+    isImageFile(url) {
+      if (!url) return false;
+      const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp'];
+      return imageExtensions.some(ext => url.toLowerCase().endsWith(ext));
+    },
+
+    getFileExtension(url) {
+      if (!url) return '';
+      const parts = url.split('.');
+      return parts.length > 1 ? '(' + parts.pop().toUpperCase() + ')' : '';
+    },
+
+    async init() {
+      this.loading = true;
+      this.error = null;
+      try {
+        const r = await fetch('/api/attendance/my-justifications/', {
+          headers: { 'X-CSRFToken': getCookie('csrftoken') },
+        });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        this.items = await r.json();
+      } catch (e) {
+        this.error = '{% trans "Failed to load data. Please try again." %}';
+      } finally {
+        this.loading = false;
+      }
+      this._startPolling();
+    },
+
+    _pollTimer: null,
+
+    _startPolling() {
+      if (this._pollTimer) clearInterval(this._pollTimer);
+      this._pollTimer = setInterval(() => this._silentRefresh(), 30000);
+    },
+
+    async _silentRefresh() {
+      try {
+        const r = await fetch('/api/attendance/my-justifications/', {
+          headers: { 'X-CSRFToken': getCookie('csrftoken') },
+        });
+        if (!r.ok) return;
+        const fresh = await r.json();
+        fresh.forEach(freshItem => {
+          const key = freshItem.record_id || freshItem.log_id || freshItem.date;
+          const existing = this.items.find(
+            i => (freshItem.record_id && i.record_id === freshItem.record_id)
+              || (freshItem.log_id && i.log_id === freshItem.log_id)
+              || (!freshItem.record_id && !freshItem.log_id && i.date === freshItem.date)
+          );
+          if (existing && freshItem.justification && existing.justification) {
+            const prevStatus = existing.justification.status;
+            const newStatus  = freshItem.justification.status;
+            if (prevStatus === 'PENDING' && (newStatus === 'APPROVED' || newStatus === 'REJECTED')) {
+              const ok = newStatus === 'APPROVED';
+              this.showToast(
+                ok,
+                ok ? '{% trans "Justification Approved" %}' : '{% trans "Justification Rejected" %}',
+                ok
+                  ? '{% trans "Your justification has been approved by the department." %}'
+                  : '{% trans "Your justification was rejected. You may resubmit with more details." %}'
+              );
+            }
+          }
+        });
+        this.items = fresh;
+      } catch (_) { /* silent */ }
+    },
+
+    openModal(item) {
+      this.modalItem = item;
+      this.isNewModal = false;
+      this.form = {
+        kind: item.justification?.kind || '',
+        note: '',
+        document: null,
+        documentPreview: null,
+        absenceDate: item.date || '',
+      };
+      this.formError = null;
+      this.modalOpen = true;
+    },
+
+    openNewModal() {
+      const today = new Date().toISOString().split('T')[0];
+      this.modalItem = null;
+      this.isNewModal = true;
+      this.form = { kind: '', note: '', document: null, documentPreview: null, absenceDate: today };
+      this.formError = null;
+      this.modalOpen = true;
+    },
+
+    closeModal() {
+      this.modalOpen = false;
+      this.modalItem = null;
+      this.isNewModal = false;
+      this.form = { kind: '', note: '', document: null, documentPreview: null, absenceDate: '' };
+      this.formError = null;
+    },
+
+    handleFile(e) {
+      const f = e.target.files[0];
+      if (!f) return;
+      if (f.size > 10 * 1024 * 1024) {
+        this.formError = '{% trans "File too large (max 10MB)." %}';
+        return;
+      }
+      this.form.document = f;
+      // Create preview for images
+      if (f.type.startsWith('image/')) {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          this.form.documentPreview = event.target.result;
+        };
+        reader.readAsDataURL(f);
+      } else {
+        this.form.documentPreview = null;
+      }
+      this.formError = null;
+    },
+
+    async submitJustification() {
+      if (!this.form.kind) {
+        this.formError = '{% trans "Please select a justification type." %}';
+        return;
+      }
+      const date = this.isNewModal ? this.form.absenceDate : (this.modalItem?.date || '');
+      if (!date) {
+        this.formError = '{% trans "Please select a date." %}';
+        return;
+      }
+
+      this.submitting = true;
+      this.formError = null;
+
+      const fd = new FormData();
+      fd.append('kind', this.form.kind);
+      fd.append('note', this.form.note || '');
+      fd.append('absence_date', date);
+
+      if (!this.isNewModal && this.modalItem) {
+        if (this.modalItem.record_id) fd.append('record_id', this.modalItem.record_id);
+        if (this.modalItem.log_id)    fd.append('log_id',    this.modalItem.log_id);
+      }
+      if (this.form.document) fd.append('document', this.form.document);
+
+      try {
+        const r = await fetch('/api/attendance/my-justifications/', {
+          method: 'POST',
+          headers: { 'X-CSRFToken': getCookie('csrftoken') },
+          body: fd,
+        });
+        const data = await r.json();
+        if (!r.ok) {
+          this.formError = data.detail || '{% trans "Submission failed. Please try again." %}';
+          return;
+        }
+
+        if (this.isNewModal) {
+          await this.init();
+        } else {
+          const idx = this.items.findIndex(
+            i => (this.modalItem.record_id && i.record_id === this.modalItem.record_id)
+              || (this.modalItem.log_id    && i.log_id    === this.modalItem.log_id)
+          );
+          if (idx !== -1) {
+            this.items[idx].justification = {
+              id:           data.id || null,
+              kind:         data.kind || this.form.kind,
+              note:         this.form.note,
+              status:       data.status || 'PENDING',
+              document_url: this.form.document ? URL.createObjectURL(this.form.document) : null,
+              created_at:   new Date().toISOString(),
+              review_note:  '',
+              reviewed_at:  null,
+              reviewer_name: null,
+            };
+          }
+        }
+
+        this.closeModal();
+        this.showToast(
+          true,
+          '{% trans "Justification submitted" %}',
+          '{% trans "Your justification has been sent to the department head for review." %}'
+        );
+      } catch (e) {
+        this.formError = '{% trans "Network error. Please try again." %}';
+      } finally {
+        this.submitting = false;
+      }
+    },
+
+    showToast(ok, title, message) {
+      this.toast = { ok, title, message };
+      setTimeout(() => { this.toast = null; }, 5000);
+    },
+
+    formatDate(d) {
+      if (!d) return '';
+      try {
+        return new Date(d + 'T00:00:00').toLocaleDateString('en-GB', {
+          year: 'numeric', month: 'long', day: 'numeric',
+        });
+      } catch(_) { return d; }
+    },
+
+    formatDateTime(iso) {
+      if (!iso) return '—';
+      try {
+        return new Date(iso).toLocaleString('en-GB', {
+          day: '2-digit', month: 'short', year: 'numeric',
+          hour: '2-digit', minute: '2-digit',
+        });
+      } catch(_) { return iso; }
+    },
+
+    todayFormatted() {
+      return new Date().toLocaleDateString('en-GB', {
+        year: 'numeric', month: 'long', day: 'numeric',
+      });
+    },
+
+    absenceBadgeClass(s) {
+      if (s === 'ABSENT')  return 'bg-red-100 text-red-700';
+      if (s === 'LATE')    return 'bg-amber-100 text-amber-700';
+      if (s === 'EXCUSED') return 'bg-blue-100 text-blue-700';
+      return 'bg-slate-100 text-slate-500';
+    },
+
+    absenceBadgeLabel(s) {
+      return ({
+        ABSENT:  '{% trans "Absent" %}',
+        LATE:    '{% trans "Late" %}',
+        EXCUSED: '{% trans "Excused" %}',
+      })[s] || s;
+    },
+
+    statusBadgeClass(s) {
+      if (s === 'PENDING')  return 'bg-amber-100 text-amber-700';
+      if (s === 'APPROVED') return 'bg-green-100 text-green-700';
+      if (s === 'REJECTED') return 'bg-rose-100 text-rose-700';
+      return 'bg-slate-100 text-slate-500';
+    },
+
+    statusBadgeLabel(s) {
+      return ({
+        PENDING:  '{% trans "Pending" %}',
+        APPROVED: '{% trans "Approved" %}',
+        REJECTED: '{% trans "Rejected" %}',
+      })[s] || s;
+    },
+
+    kindLabel(k) {
+      return ({
+        MEDICAL:        '{% trans "Medical" %}',
+        ADMINISTRATIVE: '{% trans "Administrative" %}',
+        FAMILY:         '{% trans "Family" %}',
+        OTHER:          '{% trans "Other" %}',
+      })[k] || k;
+    },
+
+    cleanNote(note) {
+      return (note || '').replace(/\[teacher_log_id:\d+\]/g, '').trim();
+    },
+  };
+  
+}
+
+function getCookie(name) {
+  const v = `; ${document.cookie}`.split(`; ${name}=`);
+  if (v.length === 2) return v.pop().split(';').shift();
+  return '';
+}
+</script>
+{% endblock %}

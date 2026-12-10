@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Submit Justification" %}{% endblock %}
+{% block page_title %}{% trans "Submit Justification" %}{% endblock %}
+
+{% block content %}
+<div style="max-width:36rem;">
+  <div style="margin-bottom:1rem;">
+    <a href="{% url 'employees:self_dashboard' %}" style="color:#4f46e5;text-decoration:none;font-size:.875rem;">← {% trans "Back to My Attendance" %}</a>
+  </div>
+
+  <div style="background:#fff;border:1px solid #e2e8f0;border-radius:.75rem;padding:1.5rem;">
+    <h2 style="font-size:1rem;font-weight:700;color:#1e293b;margin:0 0 1.5rem;">{% trans "Submit Absence Justification" %}</h2>
+
+    {% if open_dates %}
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+
+      <div style="margin-bottom:1rem;">
+        <label style="display:block;font-size:.875rem;font-weight:500;color:#374151;margin-bottom:.5rem;">{% trans "Absence Date" %}</label>
+        <select name="date" required
+          style="width:100%;padding:.5rem .75rem;border:1px solid #d1d5db;border-radius:.5rem;font-size:.875rem;color:#1e293b;background:#fff;">
+          {% for s in open_dates %}
+          <option value="{{ s.date|date:"Y-m-d" }}">{{ s.date|date:"d/m/Y" }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div style="margin-bottom:1rem;">
+        <label style="display:block;font-size:.875rem;font-weight:500;color:#374151;margin-bottom:.5rem;">{% trans "Reason" %}</label>
+        <textarea name="reason" rows="4" required
+          style="width:100%;padding:.5rem .75rem;border:1px solid #d1d5db;border-radius:.5rem;font-size:.875rem;color:#1e293b;resize:vertical;"
+          placeholder="{% trans 'Explain the reason for your absence…' %}"></textarea>
+      </div>
+
+      <div style="margin-bottom:1.5rem;">
+        <label style="display:block;font-size:.875rem;font-weight:500;color:#374151;margin-bottom:.5rem;">{% trans "Supporting Document" %} <span style="color:#94a3b8;font-weight:400;">({% trans "optional" %})</span></label>
+        <input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png"
+          style="width:100%;padding:.5rem .75rem;border:1px solid #d1d5db;border-radius:.5rem;font-size:.875rem;color:#475569;">
+        <p style="font-size:.75rem;color:#94a3b8;margin:.375rem 0 0;">PDF, JPG, PNG</p>
+      </div>
+
+      <div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:.5rem;padding:.75rem 1rem;margin-bottom:1.5rem;">
+        <p style="font-size:.8rem;color:#0369a1;margin:0;">
+          ⏱ {% trans "You have 72 hours from the absence date to submit a justification. Late submissions will not be accepted." %}
+        </p>
+      </div>
+
+      <button type="submit"
+        style="width:100%;padding:.625rem;background:#4f46e5;color:#fff;border:none;border-radius:.5rem;font-size:.875rem;font-weight:600;cursor:pointer;">
+        {% trans "Submit Justification" %}
+      </button>
+    </form>
+    {% else %}
+    <div style="text-align:center;padding:2rem 0;color:#64748b;">
+      <p style="font-size:2rem;margin:0;">✓</p>
+      <p style="margin:.5rem 0 0;">{% trans "No pending absences within the 72-hour window." %}</p>
+      <a href="{% url 'employees:self_dashboard' %}" style="display:inline-block;margin-top:1rem;color:#4f46e5;text-decoration:none;font-size:.875rem;">← {% trans "Back" %}</a>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

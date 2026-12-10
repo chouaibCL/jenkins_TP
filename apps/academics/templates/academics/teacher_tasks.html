@@ -1,0 +1,1355 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Tasks & Marks" %}{% endblock %}
+{% block page_title %}{% trans "Tasks & Marks" %}{% endblock %}
+{% block nav_tasks %}active{% endblock %}
+
+{% block extra_head %}
+<style>
+  [x-cloak] { display: none !important; }
+
+  /* ─── Tab bar ─────────────────────────────────────── */
+  .tab-bar {
+    display: flex; gap: 3px; padding: 3px;
+    background: #f1f5f9; border-radius: 10px; width: fit-content;
+  }
+  .tab-btn {
+    padding: 6px 18px; border-radius: 7px; font-size: .8rem;
+    font-weight: 500; border: none; cursor: pointer;
+    color: var(--color-muted); background: transparent;
+    transition: all .15s; display: flex; align-items: center; gap: 6px;
+  }
+  .tab-btn.active {
+    background: #fff; color: #4f46e5;
+    box-shadow: 0 1px 3px rgba(0,0,0,.1), 0 0 0 .5px rgba(0,0,0,.05);
+  }
+  .tab-count {
+    background: #eef2ff; color: #4f46e5; border-radius: 99px;
+    font-size: .68rem; font-weight: 700;
+    padding: 1px 7px; line-height: 1.5;
+  }
+  .tab-btn.active .tab-count { background: #e0e7ff; }
+
+  /* ─── Task cards ───────────────────────────────────── */
+  .task-card {
+    background: #fff; border: 1px solid var(--color-border);
+    border-radius: 12px; padding: 1rem 1.25rem;
+    transition: box-shadow .15s, border-color .15s; cursor: pointer;
+  }
+  .task-card:hover {
+    box-shadow: 0 2px 12px rgba(0,0,0,.07);
+    border-color: #c7d2fe;
+  }
+
+  /* ─── Badges ────────────────────────────────────────── */
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 9px; border-radius: 99px;
+    font-size: .68rem; font-weight: 700; letter-spacing: .03em;
+    white-space: nowrap; flex-shrink: 0;
+  }
+  .badge-ann      { background: #eff6ff; color: #1d4ed8; }
+  .badge-marks    { background: #f0fdf4; color: #15803d; }
+  .badge-td       { background: #fff7ed; color: #c2410c; }
+  .badge-tp       { background: #fdf4ff; color: #7e22ce; }
+  .badge-pub      { background: #ecfdf5; color: #059669; }
+  .badge-draft    { background: #f8fafc; color: #94a3b8; border: 1px dashed #cbd5e1; }
+
+  /* ─── Component chips ───────────────────────────────── */
+  .comp-chip {
+    display: inline-flex; align-items: center; gap: 3px;
+    padding: 2px 8px; border-radius: 6px;
+    background: #f8fafc; color: #475569;
+    font-size: .7rem; font-weight: 500; border: 1px solid #e2e8f0;
+  }
+  .comp-chip-total {
+    background: #f0fdf4; color: #15803d; border-color: #bbf7d0;
+  }
+  .comp-chip-warn {
+    background: #fef2f2; color: #dc2626; border-color: #fecaca;
+  }
+
+  /* ─── Skeleton loader ───────────────────────────────── */
+  @keyframes shimmer {
+    0%   { background-position: -400px 0; }
+    100% { background-position:  400px 0; }
+  }
+  .skeleton {
+    background: linear-gradient(90deg, #f1f5f9 25%, #e9edf5 50%, #f1f5f9 75%);
+    background-size: 800px 100%;
+    animation: shimmer 1.4s infinite;
+    border-radius: 6px;
+  }
+
+  /* ─── Action buttons ────────────────────────────────── */
+  .btn-action {
+    padding: 4px 10px; border-radius: 7px; font-size: .72rem;
+    font-weight: 500; border: none; cursor: pointer; transition: all .15s;
+  }
+  .btn-publish   { background: #eef2ff; color: #4338ca; }
+  .btn-publish:hover { background: #e0e7ff; }
+  .btn-unpublish { background: #fffbeb; color: #b45309; }
+  .btn-unpublish:hover { background: #fef3c7; }
+  .btn-icon {
+    padding: 5px; border: none; background: transparent;
+    cursor: pointer; border-radius: 6px; color: var(--color-muted);
+    transition: all .15s; display: flex; align-items: center;
+  }
+  .btn-icon:hover { color: #ef4444; background: #fef2f2; }
+
+  /* ─── Marks slide-over panel ────────────────────────── */
+  .marks-panel-overlay {
+    position: fixed; inset: 0; z-index: 400;
+    display: flex; background: rgba(0,0,0,.45);
+  }
+  .marks-panel-spacer { flex: 1; }
+  .marks-panel {
+    background: #fff; width: 100%; max-width: 860px; height: 100vh;
+    display: flex; flex-direction: column;
+    box-shadow: -4px 0 30px rgba(0,0,0,.12);
+    border-left: 1px solid var(--color-border);
+  }
+  .panel-header {
+    padding: 1rem 1.5rem; border-bottom: 1px solid var(--color-border);
+    display: flex; align-items: center; justify-content: space-between;
+    flex-shrink: 0; background: #fff;
+  }
+  .panel-subbar {
+    padding: .6rem 1.5rem; border-bottom: 1px solid var(--color-border);
+    background: #f8fafc; display: flex; flex-wrap: wrap;
+    align-items: center; gap: .75rem; flex-shrink: 0;
+  }
+
+  /* ─── Marks table ───────────────────────────────────── */
+  .marks-table {
+    width: 100%; border-collapse: collapse; font-size: .8rem;
+    table-layout: auto;
+  }
+  .marks-table th {
+    position: sticky; top: 0; z-index: 2;
+    padding: .55rem .75rem; background: #f8fafc;
+    border-bottom: 2px solid #e2e8f0;
+    font-weight: 600; color: #475569; text-align: left;
+    font-size: .72rem; text-transform: uppercase; letter-spacing: .04em;
+    white-space: nowrap;
+  }
+  .marks-table td {
+    padding: .4rem .75rem; border-bottom: 1px solid #f1f5f9;
+    vertical-align: middle;
+  }
+  .marks-table tbody tr:hover td { background: #fafbff; }
+  .marks-table tbody tr:last-child td { border-bottom: none; }
+  .score-input {
+    width: 58px; padding: .3rem .4rem;
+    border: 1.5px solid #e2e8f0; border-radius: 6px;
+    text-align: center; font-size: .8rem; font-weight: 600;
+    color: #1e293b; transition: border-color .15s;
+    background: #fff; font-family: inherit;
+  }
+  .score-input:focus {
+    outline: none; border-color: #4f46e5;
+    box-shadow: 0 0 0 3px rgba(79,70,229,.12);
+  }
+  .score-input.over-max {
+    border-color: #ef4444; background: #fef2f2; color: #dc2626;
+  }
+  .final-cell { font-weight: 700; color: #1e293b; font-size: .85rem; }
+  .final-cell.perfect { color: #059669; }
+  .final-cell.low { color: #dc2626; }
+
+  /* ─── Wizard modal ──────────────────────────────────── */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.5);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 500; padding: 1rem;
+  }
+  .modal-box {
+    background: #fff; border-radius: 16px;
+    width: 100%; max-width: 560px;
+    max-height: 92vh; overflow-y: auto;
+    box-shadow: 0 25px 60px rgba(0,0,0,.2);
+    display: flex; flex-direction: column;
+  }
+  .modal-header {
+    padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--color-border);
+    display: flex; align-items: flex-start; justify-content: space-between;
+    position: sticky; top: 0; background: #fff; z-index: 1;
+    border-radius: 16px 16px 0 0;
+  }
+  .modal-body { padding: 1.5rem; flex: 1; }
+  .modal-footer {
+    padding: .875rem 1.5rem; border-top: 1px solid var(--color-border);
+    display: flex; justify-content: flex-end; gap: 8px;
+    position: sticky; bottom: 0; background: #fff;
+    border-radius: 0 0 16px 16px;
+  }
+
+  /* ─── Step indicator ────────────────────────────────── */
+  .step-dots {
+    display: flex; align-items: center; gap: 0; margin-bottom: 1.5rem;
+  }
+  .step-dot {
+    width: 30px; height: 30px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: .75rem; font-weight: 700; flex-shrink: 0;
+    transition: all .2s;
+  }
+  .step-dot.done    { background: #4f46e5; color: #fff; }
+  .step-dot.active  { background: #eef2ff; color: #4f46e5; border: 2px solid #4f46e5; }
+  .step-dot.pending { background: #f1f5f9; color: #94a3b8; }
+  .step-connector {
+    flex: 1; height: 2px; background: #e2e8f0; transition: background .2s;
+  }
+  .step-connector.done { background: #4f46e5; }
+
+  /* ─── Form helpers ──────────────────────────────────── */
+  .f-label { display: block; font-size: .8rem; font-weight: 600; color: #374151; margin-bottom: .3rem; }
+  .f-input {
+    width: 100%; padding: .55rem .75rem; border: 1.5px solid #e2e8f0;
+    border-radius: 8px; font-size: .85rem; color: #1e293b;
+    background: #fff; font-family: inherit;
+    transition: border-color .15s;
+  }
+  .f-input:focus { outline: none; border-color: #4f46e5; box-shadow: 0 0 0 3px rgba(79,70,229,.1); }
+  .f-error { font-size: .72rem; color: #ef4444; margin-top: .3rem; display: flex; align-items: center; gap: 4px; }
+  .f-hint  { font-size: .72rem; color: #94a3b8; margin-top: .3rem; }
+
+  /* ─── Segmented buttons ─────────────────────────────── */
+  .seg-group { display: flex; gap: 6px; flex-wrap: wrap; }
+  .seg-btn {
+    flex: 1; min-width: 80px; padding: .55rem .75rem;
+    border: 1.5px solid #e2e8f0; border-radius: 8px;
+    font-size: .8rem; font-weight: 500; cursor: pointer;
+    background: #fff; color: #475569; transition: all .15s;
+    text-align: center; font-family: inherit;
+  }
+  .seg-btn:hover { border-color: #a5b4fc; color: #4f46e5; }
+  .seg-btn.sel  { background: #eef2ff; border-color: #4f46e5; color: #4f46e5; }
+  .seg-btn-lg {
+    padding: .75rem 1rem; display: flex; flex-direction: column;
+    align-items: center; gap: 6px; flex: 1;
+  }
+  .seg-btn-lg .seg-icon { font-size: 1.3rem; }
+  .seg-btn-lg .seg-title { font-size: .8rem; font-weight: 600; }
+  .seg-btn-lg .seg-sub { font-size: .7rem; color: #94a3b8; }
+  .seg-btn-lg.sel .seg-sub { color: #818cf8; }
+
+  /* ─── Component builder ─────────────────────────────── */
+  .comp-row {
+    display: flex; gap: 8px; align-items: center;
+    padding: .6rem .75rem; background: #f8fafc;
+    border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 6px;
+  }
+  .comp-row input { background: #fff; }
+  .sum-track {
+    height: 6px; background: #e2e8f0; border-radius: 3px;
+    overflow: hidden; margin: .75rem 0 .25rem;
+  }
+  .sum-fill {
+    height: 100%; border-radius: 3px; transition: width .3s, background .3s;
+  }
+
+  /* ─── Toast ─────────────────────────────────────────── */
+  .toast {
+    position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%);
+    padding: .65rem 1.25rem; border-radius: 10px; font-size: .85rem;
+    font-weight: 500; z-index: 600; box-shadow: 0 4px 20px rgba(0,0,0,.15);
+    display: flex; align-items: center; gap: 8px;
+    animation: toastIn .2s ease;
+  }
+  @keyframes toastIn { from { opacity:0; transform: translateX(-50%) translateY(8px); } to { opacity:1; transform: translateX(-50%) translateY(0); } }
+  .toast-success { background: #064e3b; color: #d1fae5; }
+  .toast-error   { background: #7f1d1d; color: #fee2e2; }
+
+  /* ─── Announce detail modal ─────────────────────────── */
+  .announce-body {
+    background: #f8fafc; border: 1px solid #e2e8f0;
+    border-radius: 10px; padding: 1rem 1.25rem;
+    font-size: .875rem; color: #1e293b; line-height: 1.7;
+    white-space: pre-wrap;
+  }
+
+  @media (max-width: 640px) {
+    .marks-panel { max-width: 100%; }
+    .marks-table th:nth-child(n+4),
+    .marks-table td:nth-child(n+4) { display: none; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div x-data="teacherTasks()" x-init="init()" x-cloak>
+
+  <!-- ═══════════════════════════════════════════
+       HEADER
+  ═══════════════════════════════════════════ -->
+  <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+    <!-- Tabs -->
+    <div class="tab-bar">
+      <button class="tab-btn" :class="tab==='announcements' && 'active'"
+              @click="switchTab('announcements')">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"/>
+        </svg>
+        {% trans "Announcements" %}
+        <span x-show="counts.announcements > 0" class="tab-count" x-text="counts.announcements"></span>
+      </button>
+      <button class="tab-btn" :class="tab==='marks' && 'active'"
+              @click="switchTab('marks')">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+        </svg>
+        {% trans "Marks" %}
+        <span x-show="counts.marks > 0" class="tab-count" x-text="counts.marks"></span>
+      </button>
+    </div>
+    <!-- New task -->
+    <button @click="openWizard()"
+            class="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg transition-colors">
+      <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+      </svg>
+      <span x-text="tab==='announcements' ? '{% trans "New Announcement" %}' : '{% trans "New Marks Sheet" %}'"></span>
+    </button>
+  </div>
+
+  <!-- ═══════════════════════════════════════════
+       LOADING SKELETONS
+  ═══════════════════════════════════════════ -->
+  <div x-show="loading" class="space-y-3">
+    <template x-for="i in [1,2,3]">
+      <div class="bg-white border border-border rounded-xl p-4">
+        <div class="flex items-center gap-3">
+          <div class="skeleton h-5 w-16 rounded-full"></div>
+          <div class="skeleton h-5 w-2/5"></div>
+          <div class="ml-auto skeleton h-5 w-20"></div>
+        </div>
+        <div class="skeleton h-4 w-3/4 mt-3"></div>
+      </div>
+    </template>
+  </div>
+
+  <!-- ═══════════════════════════════════════════
+       ANNOUNCEMENT CARDS
+  ═══════════════════════════════════════════ -->
+  <div x-show="!loading && tab==='announcements'" class="space-y-3">
+    <template x-if="tasks.length === 0">
+      <div class="text-center py-16 text-slate-400">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-12 h-12 mx-auto mb-3 opacity-30" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"/>
+        </svg>
+        <p class="text-sm font-medium">{% trans "No announcements yet" %}</p>
+        <p class="text-xs mt-1">{% trans "Create one to share a message with your students." %}</p>
+      </div>
+    </template>
+
+    <template x-for="task in tasks" :key="task.id">
+      <div class="task-card" @click="openAnnounceDetail(task)">
+        <div class="flex items-start gap-3">
+          <div class="flex-1 min-w-0">
+            <div class="flex flex-wrap items-center gap-1.5 mb-2">
+              <span class="badge badge-ann">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6"/></svg>
+                {% trans "Announcement" %}
+              </span>
+              <span class="badge" :class="task.is_published ? 'badge-pub' : 'badge-draft'"
+                    x-text="task.is_published ? '{% trans "Published" %}' : '{% trans "Draft" %}'"></span>
+              <template x-if="task.session_type">
+                <span class="badge" :class="task.session_type==='TD' ? 'badge-td' : 'badge-tp'" x-text="task.session_type"></span>
+              </template>
+            </div>
+            <h3 class="text-sm font-semibold text-slate-800 truncate" x-text="task.title"></h3>
+            <p class="text-xs text-muted mt-0.5">
+              <span x-text="task.course_name || task.course"></span>
+              <span class="mx-1 opacity-50">·</span>
+              <span x-text="audienceLabel(task)"></span>
+              <template x-if="task.due_date">
+                <span>
+                  <span class="mx-1 opacity-50">·</span>
+                  <span x-text="fmtDate(task.due_date)"></span>
+                </span>
+              </template>
+            </p>
+            <template x-if="task.description">
+              <p class="text-xs text-slate-500 mt-2 line-clamp-2" x-text="task.description"></p>
+            </template>
+          </div>
+          <div class="flex flex-col items-end gap-2 flex-shrink-0">
+            <span class="text-xs text-muted" x-text="fmtDate(task.created_at)"></span>
+            <div class="flex items-center gap-1.5">
+              <button @click.stop="togglePublish(task)"
+                      class="btn-action"
+                      :class="task.is_published ? 'btn-unpublish' : 'btn-publish'"
+                      x-text="task.is_published ? '{% trans "Unpublish" %}' : '{% trans "Publish" %}'">
+              </button>
+              <button @click.stop="deleteTask(task)" class="btn-icon" title="{% trans "Delete" %}">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </template>
+  </div>
+
+  <!-- ═══════════════════════════════════════════
+       MARKS CARDS
+  ═══════════════════════════════════════════ -->
+  <div x-show="!loading && tab==='marks'" class="space-y-3">
+    <template x-if="tasks.length === 0">
+      <div class="text-center py-16 text-slate-400">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-12 h-12 mx-auto mb-3 opacity-30" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+        </svg>
+        <p class="text-sm font-medium">{% trans "No marks sheets yet" %}</p>
+        <p class="text-xs mt-1">{% trans "Create one to start grading a group." %}</p>
+      </div>
+    </template>
+
+    <template x-for="task in tasks" :key="task.id">
+      <div class="task-card" @click="openMarksPanel(task)">
+        <div class="flex items-start gap-3">
+          <div class="flex-1 min-w-0">
+            <div class="flex flex-wrap items-center gap-1.5 mb-2">
+              <span class="badge badge-marks">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6"/></svg>
+                {% trans "Marks" %}
+              </span>
+              <template x-if="task.session_type">
+                <span class="badge" :class="task.session_type==='TD' ? 'badge-td' : 'badge-tp'" x-text="task.session_type"></span>
+              </template>
+              <span class="badge" :class="task.is_published ? 'badge-pub' : 'badge-draft'"
+                    x-text="task.is_published ? '{% trans "Published" %}' : '{% trans "Draft" %}'"></span>
+            </div>
+            <h3 class="text-sm font-semibold text-slate-800 truncate" x-text="task.title"></h3>
+            <p class="text-xs text-muted mt-0.5">
+              <span x-text="task.course_name || task.course"></span>
+              <span class="mx-1 opacity-50">·</span>
+              <span x-text="audienceLabel(task)"></span>
+            </p>
+            <div class="flex flex-wrap gap-1.5 mt-2">
+              <template x-for="c in (task.components || [])" :key="c.id">
+                <span class="comp-chip" x-text="c.name + ' /' + c.max_score"></span>
+              </template>
+              <span class="comp-chip"
+                    :class="(task.component_total||0) === 20 ? 'comp-chip-total' : 'comp-chip-warn'"
+                    x-text="'Σ ' + (task.component_total||0) + '/20'">
+              </span>
+            </div>
+          </div>
+          <div class="flex flex-col items-end gap-2 flex-shrink-0">
+            <span class="text-xs text-muted" x-text="fmtDate(task.created_at)"></span>
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs text-indigo-400 font-medium hidden sm:inline">{% trans "Open grading table" %} →</span>
+              <button @click.stop="togglePublish(task)"
+                      class="btn-action"
+                      :class="task.is_published ? 'btn-unpublish' : 'btn-publish'"
+                      x-text="task.is_published ? '{% trans "Unpublish" %}' : '{% trans "Publish" %}'">
+              </button>
+              <button @click.stop="deleteTask(task)" class="btn-icon" title="{% trans "Delete" %}">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </template>
+  </div>
+
+
+  <!-- ═══════════════════════════════════════════
+       MARKS GRADING PANEL (slide-over)
+  ═══════════════════════════════════════════ -->
+  <div x-show="marksOpen" x-cloak class="marks-panel-overlay"
+       @keydown.escape.window="marksOpen = false">
+    <div class="marks-panel-spacer" @click="marksOpen = false"></div>
+    <div class="marks-panel">
+      <div class="panel-header">
+        <div class="min-w-0">
+          <h2 class="text-base font-semibold text-slate-800 truncate"
+              x-text="activeTask && activeTask.title || '{% trans "Marks Sheet" %}'"></h2>
+          <p class="text-xs text-muted mt-0.5">
+            <span x-text="activeTask && (activeTask.course_name || activeTask.course)"></span>
+            <template x-if="activeTask && activeTask.session_type">
+              <span> · <span x-text="activeTask.session_type"></span></span>
+            </template>
+            <span> · </span>
+            <span x-text="audienceLabel(activeTask || {})"></span>
+          </p>
+        </div>
+        <div class="flex items-center gap-2 flex-shrink-0 ml-3">
+          <button @click="saveAllScores()" :disabled="saving"
+                  class="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold rounded-lg transition-colors">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+            </svg>
+            <span x-text="saving ? '{% trans "Saving…" %}' : '{% trans "Save All" %}'"></span>
+          </button>
+          <button @click="marksOpen = false"
+                  class="p-2 text-muted hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="panel-subbar">
+        <label class="flex items-center gap-2 text-xs font-medium text-slate-600 cursor-pointer select-none">
+          <input type="checkbox" class="rounded text-indigo-600"
+                 @change="toggleSelectAll($event.target.checked)"
+                 :checked="selectedStudents.length > 0 && selectedStudents.length === (marksData.rows||[]).length">
+          {% trans "Select all" %}
+          <span x-show="selectedStudents.length > 0" class="text-indigo-600 font-semibold"
+                x-text="'(' + selectedStudents.length + ')' "></span>
+        </label>
+        <template x-if="selectedStudents.length > 0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <select x-model="bulkComponent" class="px-2 py-1 text-xs border border-border rounded-lg bg-white">
+              <option value="">{% trans "— pick component —" %}</option>
+              <template x-for="c in (marksData.components||[])" :key="c.id">
+                <option :value="c.id" x-text="c.name + '  (max ' + c.max_score + ')'"></option>
+              </template>
+            </select>
+            <input type="number" x-model.number="bulkScore" min="0" placeholder="{% trans "score" %}"
+                   class="w-20 px-2 py-1 text-xs border border-border rounded-lg bg-white text-center">
+            <button @click="applyBulkScore()"
+                    :disabled="!bulkComponent || bulkScore === ''"
+                    class="px-2.5 py-1 text-xs font-semibold bg-indigo-600 text-white rounded-lg disabled:opacity-40 hover:bg-indigo-700 transition-colors">
+              {% trans "Apply" %}
+            </button>
+          </div>
+        </template>
+      </div>
+
+      <div class="flex-1 overflow-auto">
+        <div x-show="marksLoading" class="flex flex-col items-center justify-center gap-3 h-48">
+          <div class="w-8 h-8 border-2 border-indigo-200 border-t-indigo-600 rounded-full animate-spin"></div>
+          <p class="text-sm text-muted">{% trans "Loading student marks…" %}</p>
+        </div>
+        <div x-show="!marksLoading">
+          <table class="marks-table">
+            <thead>
+              <tr>
+                <th style="width: 36px; padding-left: 1rem;">
+                  <input type="checkbox" class="rounded text-indigo-600"
+                         @change="toggleSelectAll($event.target.checked)"
+                         :checked="selectedStudents.length > 0 && selectedStudents.length === (marksData.rows||[]).length">
+                </th>
+                <th style="min-width: 150px;">{% trans "Student" %}</th>
+                <template x-for="c in (marksData.components||[])" :key="c.id">
+                  <th x-text="c.name + ' /' + c.max_score"></th>
+                </template>
+                <th style="min-width: 90px;">{% trans "Total /20" %}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-for="row in (marksData.rows||[])" :key="row.student_id">
+                <tr>
+                  <td style="padding-left: 1rem;">
+                    <input type="checkbox" class="rounded text-indigo-600"
+                           :checked="selectedStudents.includes(row.student_id)"
+                           @change="toggleStudent(row.student_id, $event.target.checked)">
+                  </td>
+                  <td>
+                    <p class="text-xs font-semibold text-slate-700" x-text="row.student_name"></p>
+                  </td>
+                  <template x-for="c in (marksData.components||[])" :key="c.id">
+                    <td>
+                      <input type="number" min="0" :max="c.max_score"
+                             class="score-input"
+                             :class="getScore(row, c) > c.max_score ? 'over-max' : ''"
+                             :value="getScore(row, c)"
+                             @change="setScore(row.student_id, c.id, $event.target.value, c.max_score)">
+                    </td>
+                  </template>
+                  <td>
+                    <span class="final-cell"
+                          :class="computeFinal(row) >= 10 ? 'perfect' : computeFinal(row) < 5 ? 'low' : ''"
+                          x-text="computeFinal(row).toFixed(2)">
+                    </span>
+                    <span class="text-muted text-xs">/20</span>
+                  </td>
+                </tr>
+              </template>
+              <template x-if="(marksData.rows||[]).length === 0">
+                <tr>
+                  <td :colspan="2 + (marksData.components||[]).length + 1" class="text-center py-10 text-muted text-sm">
+                    {% trans "No students found for this task." %}
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div x-show="!marksLoading && (marksData.rows||[]).length > 0"
+           class="px-5 py-2.5 border-t border-border bg-slate-50 flex flex-wrap items-center gap-4 text-xs text-muted flex-shrink-0">
+        <span>
+          <span class="font-semibold text-slate-700" x-text="(marksData.rows||[]).length"></span>
+          {% trans "students" %}
+        </span>
+        <span>
+          {% trans "Avg:" %}
+          <span class="font-semibold text-slate-700" x-text="computeAverage()"></span>/20
+        </span>
+        <span>
+          {% trans "Edited:" %}
+          <span class="font-semibold text-indigo-600" x-text="Object.keys(scoreEdits).length"></span>
+        </span>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ═══════════════════════════════════════════
+       ANNOUNCEMENT DETAIL MODAL
+  ═══════════════════════════════════════════ -->
+  <div x-show="announceDetailOpen" x-cloak class="modal-overlay" @click.self="announceDetailOpen=false"
+       @keydown.escape.window="announceDetailOpen=false">
+    <div class="modal-box" @click.stop>
+      <div class="modal-header">
+        <div class="min-w-0 pr-4">
+          <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
+            <span class="badge badge-ann">{% trans "Announcement" %}</span>
+            <span class="badge" :class="announceDetail && announceDetail.is_published ? 'badge-pub' : 'badge-draft'"
+                  x-text="announceDetail && announceDetail.is_published ? '{% trans "Published" %}' : '{% trans "Draft" %}'"></span>
+            <template x-if="announceDetail && announceDetail.session_type">
+              <span class="badge" :class="announceDetail.session_type==='TD' ? 'badge-td' : 'badge-tp'"
+                    x-text="announceDetail.session_type"></span>
+            </template>
+          </div>
+          <h2 class="text-base font-semibold text-slate-800" x-text="announceDetail && announceDetail.title"></h2>
+          <p class="text-xs text-muted mt-0.5">
+            <span x-text="announceDetail && (announceDetail.course_name || announceDetail.course)"></span>
+            <span class="mx-1 opacity-50">·</span>
+            <span x-text="audienceLabel(announceDetail || {})"></span>
+            <template x-if="announceDetail && announceDetail.due_date">
+              <span> · <span x-text="fmtDate(announceDetail.due_date)"></span></span>
+            </template>
+          </p>
+        </div>
+        <button @click="announceDetailOpen=false" class="p-2 text-muted hover:text-slate-700 hover:bg-slate-100 rounded-lg flex-shrink-0">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <template x-if="announceDetail && announceDetail.description">
+          <div class="announce-body" x-text="announceDetail.description"></div>
+        </template>
+        <template x-if="!announceDetail || !announceDetail.description">
+          <p class="text-sm text-muted italic">{% trans "(No message body)" %}</p>
+        </template>
+        <p class="text-xs text-muted mt-4" x-text="'{% trans "Created" %}: ' + fmtDate(announceDetail && announceDetail.created_at)"></p>
+      </div>
+      <div class="modal-footer">
+        <button @click="announceDetailOpen=false"
+                class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors">
+          {% trans "Close" %}
+        </button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ═══════════════════════════════════════════
+       CREATE TASK WIZARD
+  ═══════════════════════════════════════════ -->
+  <div x-show="wizardOpen" x-cloak class="modal-overlay" @click.self="wizardOpen=false"
+       @keydown.escape.window="wizardOpen=false">
+    <div class="modal-box" @click.stop>
+
+      <div class="modal-header">
+        <div>
+          <h2 class="text-base font-semibold text-slate-800"
+              x-text="form.task_type === 'ANNOUNCEMENT' ? '{% trans "New Announcement" %}' : '{% trans "New Marks Sheet" %}'">
+          </h2>
+          <p class="text-xs text-muted mt-0.5"
+             x-text="'{% trans "Step" %} ' + wizardStep + ' {% trans "of" %} ' + wizardMaxStep"></p>
+        </div>
+        <button @click="wizardOpen=false" class="p-2 text-muted hover:text-slate-700 hover:bg-slate-100 rounded-lg flex-shrink-0">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="px-6 pt-4 pb-0">
+        <div class="step-dots">
+          <template x-for="s in wizardMaxStep" :key="'d'+s">
+            <div style="display:flex;align-items:center;flex:1;">
+              <div class="step-dot"
+                   :class="wizardStep > s ? 'done' : wizardStep === s ? 'active' : 'pending'"
+                   x-text="wizardStep > s ? '✓' : s">
+              </div>
+              <div x-show="s < wizardMaxStep"
+                   class="step-connector" :class="wizardStep > s ? 'done' : ''"></div>
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <div class="modal-body" style="padding-top: .75rem;">
+
+        <!-- STEP 1: Task type -->
+        <div x-show="wizardStep === 1">
+          <label class="f-label mb-2 block">{% trans "What would you like to create?" %}</label>
+          <div class="seg-group">
+            <button class="seg-btn seg-btn-lg" :class="form.task_type==='ANNOUNCEMENT' && 'sel'"
+                    @click="form.task_type='ANNOUNCEMENT'; wizardMaxStep=3">
+              <span class="seg-icon">📢</span>
+              <span class="seg-title">{% trans "Announcement" %}</span>
+              <span class="seg-sub">{% trans "Share a message" %}</span>
+            </button>
+            <button class="seg-btn seg-btn-lg" :class="form.task_type==='MARKS' && 'sel'"
+                    @click="form.task_type='MARKS'; wizardMaxStep=4">
+              <span class="seg-icon">📊</span>
+              <span class="seg-title">{% trans "Marks Sheet" %}</span>
+              <span class="seg-sub">{% trans "Grade a group" %}</span>
+            </button>
+          </div>
+          <template x-if="errors.task_type">
+            <p class="f-error mt-2">⚠ <span x-text="errors.task_type"></span></p>
+          </template>
+        </div>
+
+        <!-- STEP 2: Course + session + audience -->
+        <div x-show="wizardStep === 2">
+          <div class="mb-4">
+            <label class="f-label">{% trans "Course" %} <span class="text-red-400">*</span></label>
+            <select x-model="form.course_id" class="f-input" @change="onCourseChange()">
+              <option value="">{% trans "— select your course —" %}</option>
+              <template x-for="c in courses" :key="c.id">
+                <!-- level_id comes from CourseSerializer — fall back gracefully -->
+                <option :value="c.id" x-text="c.name + ' — ' + (c.level_code || '') + ' S' + c.semester + (!c.has_td && !c.has_tp ? ' ({% trans "Announcement only" %})' : '')"></option>
+              </template>
+            </select>
+            <template x-if="errors.course_id">
+              <p class="f-error">⚠ <span x-text="errors.course_id"></span></p>
+            </template>
+          </div>
+
+          <template x-if="selectedCourse && !selectedCourse.has_td && !selectedCourse.has_tp">
+            <div class="mb-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
+              <span class="mt-0.5 flex-shrink-0">ℹ️</span>
+              <span>{% trans "This course has no TD or TP sessions — only Announcements are available." %}</span>
+            </div>
+          </template>
+
+          <template x-if="selectedCourse && (selectedCourse.has_td || selectedCourse.has_tp)">
+            <div class="mb-4">
+              <label class="f-label">
+                {% trans "Session type" %}
+                <span x-text="form.task_type==='MARKS' ? '*' : '({% trans "optional" %})'\" class="text-red-400 ml-1"></span>
+              </label>
+              <div class="seg-group">
+                <button x-show="form.task_type==='ANNOUNCEMENT'"
+                        class="seg-btn" :class="form.session_type==='' && 'sel'"
+                        @click="form.session_type=''; onSessionTypeChange()">{% trans "All sessions" %}</button>
+                <button x-show="selectedCourse && selectedCourse.has_td"
+                        class="seg-btn" :class="form.session_type==='TD' && 'sel'"
+                        @click="form.session_type='TD'; onSessionTypeChange()">TD</button>
+                <button x-show="selectedCourse && selectedCourse.has_tp"
+                        class="seg-btn" :class="form.session_type==='TP' && 'sel'"
+                        @click="form.session_type='TP'; onSessionTypeChange()">TP</button>
+              </div>
+              <p class="f-hint">{% trans "A marks sheet cannot span both TD and TP — create separate sheets." %}</p>
+              <template x-if="errors.session_type">
+                <p class="f-error">⚠ <span x-text="errors.session_type"></span></p>
+              </template>
+            </div>
+          </template>
+
+          <div class="mb-2">
+            <label class="f-label">{% trans "Audience" %} <span class="text-red-400">*</span></label>
+            <div class="seg-group mb-2">
+              <button class="seg-btn" :class="form.target_all && 'sel'"
+                      @click="form.target_all=true; form.target_section=null; form.target_group=null">
+                {% trans "All students" %}
+              </button>
+            </div>
+            <div class="flex gap-2 flex-wrap">
+              <template x-if="groups.length > 0">
+                <div class="flex-1">
+                  <label class="text-xs text-muted mb-1 block"
+                         x-text="form.session_type==='TD' ? '{% trans "Or: pick Group (TD)" %}' : '{% trans "Or: pick Group (TP)" %}'"></label>
+                  <select class="f-input text-sm py-1.5"
+                          :value="form.target_group || ''"
+                          @change="
+                            const v = $event.target.value;
+                            if (v) {
+                              form.target_all = false;
+                              form.target_group   = Number(v);
+                              form.target_section = null;
+                            } else {
+                              form.target_all = true;
+                              form.target_section = null;
+                              form.target_group = null;
+                            }
+                          ">
+                    <option value="">{% trans "— none (all students) —" %}</option>
+                    <template x-for="g in groups" :key="g.id">
+                      <option :value="g.id" x-text="g.label || g.name"></option>
+                    </template>
+                  </select>
+                </div>
+              </template>
+              <template x-if="groups.length === 0 && form.session_type">
+                <p class="text-xs text-muted mt-1">{% trans "No groups found for this course and session type." %}</p>
+              </template>
+            </div>
+            <template x-if="errors.target_all">
+              <p class="f-error mt-1">⚠ <span x-text="errors.target_all"></span></p>
+            </template>
+            <template x-if="errors.general">
+              <p class="f-error mt-2" style="background:#fef2f2;border:1px solid #fecaca;border-radius:6px;padding:.5rem .75rem;">⚠ <span x-text="errors.general"></span></p>
+            </template>
+          </div>
+        </div>
+
+        <!-- STEP 3: Title + description + date -->
+        <div x-show="wizardStep === 3">
+          <div class="mb-4">
+            <label class="f-label">{% trans "Title" %} <span class="text-red-400">*</span></label>
+            <input type="text" x-model="form.title" class="f-input"
+                   :placeholder="form.task_type==='ANNOUNCEMENT' ? '{% trans "e.g. Exam postponed to next week" %}' : '{% trans "e.g. TD Marks — Group A — Semester 1" %}'">
+            <template x-if="errors.title">
+              <p class="f-error">⚠ <span x-text="errors.title"></span></p>
+            </template>
+          </div>
+          <div class="mb-4">
+            <label class="f-label" x-text="form.task_type==='ANNOUNCEMENT' ? '{% trans "Message" %}' : '{% trans "Notes (optional)" %}'"></label>
+            <textarea x-model="form.description" rows="4" class="f-input resize-none"
+                      :placeholder="form.task_type==='ANNOUNCEMENT' ? '{% trans "Write the full announcement text here…" %}' : '{% trans "Optional context for this marks sheet…" %}'">
+            </textarea>
+          </div>
+          <div>
+            <label class="f-label">{% trans "Date (optional)" %}</label>
+            <input type="date" x-model="form.due_date" class="f-input" style="max-width: 200px;">
+            <p class="f-hint">{% trans "e.g. the exam date or announcement date." %}</p>
+          </div>
+        </div>
+
+        <!-- STEP 4: Grade components (MARKS only) -->
+        <div x-show="wizardStep === 4 && form.task_type==='MARKS'">
+          <div class="flex items-center justify-between mb-2">
+            <label class="f-label" style="margin:0;">{% trans "Grade components" %} <span class="text-red-400">*</span></label>
+            <button @click="addComponent()"
+                    class="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition-colors">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+              </svg>
+              {% trans "Add" %}
+            </button>
+          </div>
+          <p class="f-hint mb-3">{% trans "Define the grading schema. All max scores must sum to exactly 20." %}</p>
+
+          <template x-for="(comp, idx) in form.components" :key="idx">
+            <div class="comp-row">
+              <input type="text" x-model="comp.name" class="f-input" style="flex:1;"
+                     :placeholder="'{% trans "Component" %} ' + (idx+1) + ' ({% trans "e.g. Test, TD, Attendance" %})'">
+              <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+                <span class="text-xs text-muted">/</span>
+                <input type="number" x-model.number="comp.max_score" min="1" max="20"
+                       class="f-input text-center" style="width: 64px;"
+                       placeholder="pts">
+              </div>
+              <button @click="form.components.splice(idx, 1)"
+                      :disabled="form.components.length <= 1"
+                      class="btn-icon" style="flex-shrink:0;">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+              </button>
+            </div>
+          </template>
+
+          <div class="sum-track">
+            <div class="sum-fill"
+                 :style="'width:' + Math.min(componentSum/20*100,100) + '%;background:' + (componentSum===20 ? '#22c55e' : componentSum>20 ? '#ef4444' : '#4f46e5')">
+            </div>
+          </div>
+          <p class="text-xs font-semibold mt-1"
+             :class="componentSum===20 ? 'text-green-600' : componentSum>20 ? 'text-red-600' : 'text-indigo-600'"
+             x-text="'{% trans "Total" %}: ' + componentSum + ' / 20 ' + (componentSum===20 ? '✅' : componentSum>20 ? '⚠ {% trans "Too high!" %}' : '')">
+          </p>
+          <template x-if="errors.components">
+            <p class="f-error mt-2">⚠ <span x-text="errors.components"></span></p>
+          </template>
+        </div>
+
+      </div><!-- /.modal-body -->
+
+      <div class="modal-footer">
+        <button x-show="wizardStep > 1" @click="wizardStep--"
+                class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors">
+          ← {% trans "Back" %}
+        </button>
+        <button x-show="wizardStep < wizardMaxStep" @click="wizardNext()"
+                class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition-colors">
+          {% trans "Next" %} →
+        </button>
+        <button x-show="wizardStep === wizardMaxStep" @click="submitTask()"
+                :disabled="submitting"
+                class="px-4 py-2 text-sm font-medium text-white bg-green-600 hover:bg-green-700 disabled:opacity-50 rounded-lg transition-colors flex items-center gap-2">
+          <template x-if="submitting">
+            <svg class="w-4 h-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+            </svg>
+          </template>
+          <span x-text="submitting ? '{% trans "Creating…" %}' : '{% trans "Create Task" %}'"></span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- TOAST -->
+  <div x-show="toast.visible" x-cloak
+       class="toast" :class="toast.error ? 'toast-error' : 'toast-success'"
+       x-text="toast.message">
+  </div>
+
+</div><!-- /x-data -->
+
+
+<script>
+const CSRF = document.querySelector('meta[name=csrf-token]').content;
+
+function teacherTasks() {
+  return {
+    tab: 'announcements',
+    tasks: [],
+    loading: true,
+    counts: { announcements: 0, marks: 0 },
+
+    // Marks panel
+    marksOpen: false,
+    marksLoading: false,
+    marksData: {},
+    activeTask: null,
+    scoreEdits: {},
+    selectedStudents: [],
+    bulkComponent: '',
+    bulkScore: '',
+    saving: false,
+
+    // Announce detail
+    announceDetailOpen: false,
+    announceDetail: null,
+
+    // Wizard
+    wizardOpen: false,
+    wizardStep: 1,
+    wizardMaxStep: 3,
+    submitting: false,
+    errors: {},
+    courses: [],
+    sections: [],
+    groups: [],
+    selectedCourse: null,
+    form: {},
+
+    // Toast
+    toast: { visible: false, message: '', error: false, _timer: null },
+
+    get componentSum() {
+      return (this.form.components || [])
+        .reduce((s, c) => s + (Number(c.max_score) || 0), 0);
+    },
+
+    async init() {
+      await Promise.all([this.fetchTasks(), this.fetchCourses()]);
+    },
+
+    switchTab(t) { this.tab = t; this.fetchTasks(); },
+
+    async api(url, opts = {}) {
+      const { headers: extraHeaders, ...restOpts } = opts;
+      return fetch(url, {
+        ...restOpts,
+        headers: { 'X-CSRFToken': CSRF, ...extraHeaders },
+      });
+    },
+
+    showToast(msg, error = false) {
+      clearTimeout(this.toast._timer);
+      this.toast = { visible: true, message: msg, error, _timer: null };
+      this.toast._timer = setTimeout(() => { this.toast.visible = false; }, 4000);
+    },
+
+    // ── Task list ─────────────────────────────────────────────────────────
+    async fetchTasks() {
+      this.loading = true;
+      try {
+        // Fetch ALL tasks once; split into tabs client-side.
+        // Previously two requests were made (one filtered, one unfiltered),
+        // but the filtered request meant tasks created by TD/TP teachers
+        // (whose course.teacher !== them) were silently dropped on the
+        // first load. One unfiltered fetch is simpler and always correct.
+        const r = await this.api('/api/tasks/');
+        const d = await r.json();
+        const all = Array.isArray(d) ? d : (d.results || []);
+        this.tasks = all.filter(t => t.task_type === (this.tab === 'announcements' ? 'ANNOUNCEMENT' : 'MARKS'));
+        this.counts.announcements = all.filter(t => t.task_type === 'ANNOUNCEMENT').length;
+        this.counts.marks         = all.filter(t => t.task_type === 'MARKS').length;
+      } catch { this.tasks = []; }
+
+      this.loading = false;
+    },
+
+    async fetchCourses() {
+      try {
+        // Fetch ALL courses taught by this teacher (including those without TD/TP).
+        // Courses without TD/TP will only allow Announcements (Marks tab is disabled for them).
+        const r = await this.api('/api/academics/courses/?mine=true&per_page=200');
+        const d = await r.json();
+        this.courses = Array.isArray(d) ? d : (d.results || []);
+      } catch { this.courses = []; }
+    },
+
+    async onCourseChange() {
+      const c = this.courses.find(c => String(c.id) === String(this.form.course_id));
+      this.selectedCourse = c || null;
+      this.form.session_type   = '';
+      this.form.target_all     = true;
+      this.form.target_section = null;
+      this.form.target_group   = null;
+      this.sections = [];
+      this.groups   = [];
+      // If the course has no TD/TP, it only supports Announcements
+      if (c && !c.has_td && !c.has_tp) {
+        this.form.task_type = 'ANNOUNCEMENT';
+        this.wizardMaxStep  = 3;
+      }
+    },
+
+    async onSessionTypeChange() {
+      // Called when teacher picks TD or TP — reload groups for that course+session
+      this.groups = [];
+      this.form.target_group   = null;
+      this.form.target_section = null;
+      this.form.target_all     = true;
+      const courseId = this.form.course_id;
+      const st       = this.form.session_type;
+      if (!courseId || !st) return;
+      try {
+        const gr = await this.api(`/api/academics/groups/?course=${courseId}&session_type=${st}`);
+        const gd = await gr.json();
+        this.groups = Array.isArray(gd) ? gd : (gd.results || []);
+      } catch { this.groups = []; }
+    },
+
+    // ── Display helpers ───────────────────────────────────────────────────
+    audienceLabel(task) {
+      if (!task) return '';
+      // audience field from TaskReadSerializer: "ALL", "SECTION:5", "GROUP:3"
+      if (task.audience) {
+        if (task.audience === 'ALL') return '{% trans "All students" %}';
+        if (task.audience.startsWith('SECTION:')) return '{% trans "Section" %} ' + task.audience.split(':')[1];
+        if (task.audience.startsWith('GROUP:'))   return '{% trans "Group" %} '   + task.audience.split(':')[1];
+      }
+      if (task.target_all) return '{% trans "All students" %}';
+      if (task.target_section) return '{% trans "Section" %} ' + task.target_section;
+      if (task.target_group)   return '{% trans "Group" %} '   + task.target_group;
+      return '—';
+    },
+
+    fmtDate(dt) {
+      if (!dt) return '';
+      return new Date(dt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    },
+
+    // ── Marks panel ───────────────────────────────────────────────────────
+    async openMarksPanel(task) {
+      this.activeTask       = task;
+      this.marksOpen        = true;
+      this.marksLoading     = true;
+      this.scoreEdits       = {};
+      this.selectedStudents = [];
+      this.bulkComponent    = '';
+      this.bulkScore        = '';
+      try {
+        const r = await this.api(`/api/tasks/${task.id}/marks-table/`);
+        this.marksData = await r.json();
+      } catch {
+        this.marksData = {};
+        this.showToast('{% trans "Failed to load marks table." %}', true);
+      }
+      this.marksLoading = false;
+    },
+
+    getScore(row, component) {
+      const edits = this.scoreEdits[row.student_id];
+      if (edits && edits[component.id] !== undefined) return edits[component.id];
+      // marks-table returns scores as { "component_id": score|null }
+      // null means not yet graded — show blank input, not 0
+      const stored = row.scores && row.scores[String(component.id)];
+      return (stored !== undefined && stored !== null) ? stored : '';
+    },
+
+    setScore(studentId, componentId, value, maxScore) {
+      if (!this.scoreEdits[studentId]) this.scoreEdits[studentId] = {};
+      // Store empty string as null (unset), otherwise as number
+      this.scoreEdits[studentId][componentId] = value === '' ? '' : Number(value);
+      this.scoreEdits = { ...this.scoreEdits };
+    },
+
+    computeFinal(row) {
+      return (this.marksData.components || []).reduce((sum, c) => {
+        const v = this.getScore(row, c);
+        return sum + (v === '' || v === null || v === undefined ? 0 : Number(v));
+      }, 0);
+    },
+
+    computeAverage() {
+      const rows = this.marksData.rows || [];
+      if (!rows.length) return '—';
+      const avg = rows.reduce((s, r) => s + this.computeFinal(r), 0) / rows.length;
+      return avg.toFixed(2);
+    },
+
+    toggleSelectAll(checked) {
+      this.selectedStudents = checked
+        ? (this.marksData.rows || []).map(r => r.student_id)
+        : [];
+    },
+
+    toggleStudent(id, checked) {
+      if (checked) { if (!this.selectedStudents.includes(id)) this.selectedStudents.push(id); }
+      else          { this.selectedStudents = this.selectedStudents.filter(s => s !== id); }
+    },
+
+    applyBulkScore() {
+      const score = Number(this.bulkScore);
+      if (!this.bulkComponent || this.bulkScore === '' || isNaN(score)) return;
+      for (const sid of this.selectedStudents) {
+        if (!this.scoreEdits[sid]) this.scoreEdits[sid] = {};
+        this.scoreEdits[sid][this.bulkComponent] = score;
+      }
+      this.scoreEdits = { ...this.scoreEdits };
+      this.showToast(`{% trans "Score applied to" %} ${this.selectedStudents.length} {% trans "students." %}`);
+    },
+
+    async saveAllScores() {
+      this.saving = true;
+      const rows       = this.marksData.rows       || [];
+      const components = this.marksData.components || [];
+      const failures   = [];
+
+      for (const row of rows) {
+        // Build the full payload for this student using current values
+        // (scoreEdits first, then stored values from the table)
+        const scores = [];
+        for (const c of components) {
+          const edits = this.scoreEdits[row.student_id];
+          let val = (edits && edits[c.id] !== undefined) ? edits[c.id] : this.getScore(row, c);
+          // Convert to int or null; skip NaN
+          if (val === '' || val === null || val === undefined) {
+            val = null;                      // explicitly clear / leave ungraded
+          } else {
+            val = Number(val);
+            if (isNaN(val)) continue;        // skip broken entries
+          }
+          scores.push({ component_id: c.id, score: val });
+        }
+        if (scores.length === 0) continue;   // nothing to send for this row
+
+        try {
+          const r = await this.api(
+            `/api/tasks/${this.activeTask.id}/scores/${row.student_id}/`,
+            { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(scores) }
+          );
+          if (!r.ok) failures.push(row.student_name);
+        } catch { failures.push(row.student_name); }
+      }
+
+      this.saving = false;
+      if (failures.length) {
+        this.showToast(`{% trans "Failed for" %}: ${failures.join(', ')}`, true);
+      } else {
+        this.showToast('✓ {% trans "All scores saved successfully." %}');
+        this.scoreEdits = {};
+        await this.openMarksPanel(this.activeTask);
+      }
+    },
+
+    // ── Announcement detail ───────────────────────────────────────────────
+    openAnnounceDetail(task) {
+      this.announceDetail     = task;
+      this.announceDetailOpen = true;
+    },
+
+    // ── Publish / Delete ──────────────────────────────────────────────────
+    async togglePublish(task) {
+      let r;
+      if (task.is_published) {
+        // Unpublish via dedicated action (PATCH requires the full payload)
+        r = await this.api(`/api/tasks/${task.id}/unpublish/`, { method: 'POST' });
+      } else {
+        // Publish via dedicated action
+        r = await this.api(`/api/tasks/${task.id}/publish/`, { method: 'POST' });
+      }
+      if (r.ok) {
+        this.showToast(task.is_published
+          ? '{% trans "Task unpublished." %}'
+          : '{% trans "Task published — students can now see it." %}');
+        await this.fetchTasks();
+      } else {
+        let detail = '';
+        try { const d = await r.json(); detail = d.detail || JSON.stringify(d); } catch {}
+        this.showToast('{% trans "Action failed." %}' + (detail ? ' ' + detail : ''), true);
+      }
+    },
+
+    async deleteTask(task) {
+      if (!confirm('{% trans "Permanently delete this task? This cannot be undone." %}')) return;
+      const r = await this.api(`/api/tasks/${task.id}/`, { method: 'DELETE' });
+      if (r.ok || r.status === 204) {
+        this.showToast('{% trans "Task deleted." %}');
+        await this.fetchTasks();
+      } else {
+        this.showToast('{% trans "Delete failed. Please try again." %}', true);
+      }
+    },
+
+    // ── Wizard ────────────────────────────────────────────────────────────
+    openWizard() {
+      this.wizardStep  = 1;
+      this.errors      = {};
+      this.submitting  = false;
+      this.selectedCourse = null;
+      this.sections    = [];
+      this.groups      = [];
+      const isMarks    = this.tab === 'marks';
+      this.form = {
+        task_type:      isMarks ? 'MARKS' : 'ANNOUNCEMENT',
+        course_id:      '',
+        session_type:   '',
+        target_all:     true,
+        target_section: null,
+        target_group:   null,
+        title:          '',
+        description:    '',
+        due_date:       '',
+        components: [
+          { name: '{% trans "Test 1" %}', max_score: 10 },
+          { name: '{% trans "Test 2" %}', max_score: 10 },
+        ],
+      };
+      this.wizardMaxStep = isMarks ? 4 : 3;
+      this.wizardOpen    = true;
+    },
+
+    wizardNext() {
+      this.errors = {};
+      if (this.wizardStep === 1 && !this.form.task_type) {
+        this.errors.task_type = '{% trans "Please select a type." %}'; return;
+      }
+      if (this.wizardStep === 2) {
+        if (!this.form.course_id) {
+          this.errors.course_id = '{% trans "Please select a course." %}'; return;
+        }
+        // Block Marks if the course has no TD/TP
+        if (this.form.task_type === 'MARKS' && this.selectedCourse &&
+            !this.selectedCourse.has_td && !this.selectedCourse.has_tp) {
+          this.errors.course_id = '{% trans "This course has no TD/TP sessions — only Announcements are allowed." %}'; return;
+        }
+        if (this.form.task_type === 'MARKS' && this.selectedCourse &&
+            (this.selectedCourse.has_td || this.selectedCourse.has_tp) &&
+            !this.form.session_type) {
+          this.errors.session_type = '{% trans "Please choose TD or TP for this course." %}'; return;
+        }
+        if (!this.form.target_all && !this.form.target_section && !this.form.target_group) {
+          this.errors.target_all = '{% trans "Please choose an audience (all students, a section, or a group)." %}'; return;
+        }
+      }
+      if (this.wizardStep === 3 && !this.form.title.trim()) {
+        this.errors.title = '{% trans "A title is required." %}'; return;
+      }
+      this.wizardStep++;
+    },
+
+    addComponent() {
+      this.form.components.push({ name: '', max_score: 0 });
+    },
+
+    async submitTask() {
+      this.errors = {};
+      if (!this.form.title.trim()) {
+        this.errors.title = '{% trans "A title is required." %}'; return;
+      }
+      if (this.form.task_type === 'MARKS') {
+        if (this.componentSum !== 20) {
+          this.errors.components = '{% trans "Components must sum to exactly 20." %}'; return;
+        }
+        if (this.form.components.some(c => !c.name.trim())) {
+          this.errors.components = '{% trans "All components must have a name." %}'; return;
+        }
+      }
+      this.submitting = true;
+      // Normalise targeting — exactly one mode must be true
+      const tSection = this.form.target_section ? Number(this.form.target_section) : null;
+      const tGroup   = this.form.target_group   ? Number(this.form.target_group)   : null;
+      const tAll     = !tSection && !tGroup;   // all only when no specific target chosen
+
+      const payload = {
+        title:          this.form.title.trim(),
+        task_type:      this.form.task_type,
+        course_id:      Number(this.form.course_id),
+        session_type:   this.form.session_type || null,
+        target_all:     tAll,
+        target_section: tSection,
+        target_group:   tGroup,
+        description:    this.form.description,
+        due_date:       this.form.due_date || null,
+        is_published:   false,
+        components:     this.form.task_type === 'MARKS'
+          ? this.form.components.map((c, i) => ({ name: c.name, max_score: Number(c.max_score), order: i }))
+          : [],
+      };
+      const r = await this.api('/api/tasks/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      this.submitting = false;
+      if (r.ok) {
+        this.wizardOpen = false;
+        this.showToast('{% trans "Task created successfully." %}');
+        await this.fetchTasks();
+      } else {
+        let errs = {};
+        try { errs = await r.json(); } catch { errs = { general: '{% trans "Unknown error" %}' }; }
+        // Server may return an array (e.g. duplicate marks sheet error) or a dict
+        if (Array.isArray(errs)) {
+          errs = { general: errs.join(' ') };
+        } else if (typeof errs !== 'object') {
+          errs = { general: String(errs) };
+        }
+        // Flatten any list values to strings for display
+        Object.keys(errs).forEach(k => {
+          if (Array.isArray(errs[k])) errs[k] = errs[k].join(' ');
+        });
+        this.errors = errs;
+        // Navigate to the relevant step
+        if (errs.components)                                                        this.wizardStep = 4;
+        else if (errs.title)                                                        this.wizardStep = 3;
+        else if (errs.course_id || errs.session_type || errs.target_all
+                 || errs.general)                                                   this.wizardStep = 2;
+        this.showToast(errs.general || '{% trans "Please fix the highlighted errors." %}', true);
+      }
+    },
+  };
+}
+</script>
+{% endblock %}

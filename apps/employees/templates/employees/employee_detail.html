@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{{ employee.get_full_name }}{% endblock %}
+{% block page_title %}{{ employee.get_full_name }}{% endblock %}
+{% block nav_emp_users %}active{% endblock %}
+
+{% block content %}
+<div style="margin-bottom:1rem;">
+  <a href="{% url 'employees:employee_users_list' %}" style="color:#4f46e5;text-decoration:none;font-size:.875rem;">← {% trans "Back to Employee Users" %}</a>
+</div>
+
+{% if messages %}
+{% for msg in messages %}
+<div style="padding:.75rem 1rem;border-radius:.5rem;margin-bottom:1rem;background:{% if msg.tags == 'error' %}#fef2f2{% elif msg.tags == 'warning' %}#fffbeb{% else %}#ecfdf5{% endif %};color:{% if msg.tags == 'error' %}#dc2626{% elif msg.tags == 'warning' %}#d97706{% else %}#059669{% endif %};">{{ msg }}</div>
+{% endfor %}
+{% endif %}
+
+<!-- Header card -->
+<div style="background:#fff;border:1px solid #e2e8f0;border-radius:.75rem;padding:1.5rem;margin-bottom:1.25rem;display:flex;gap:1.25rem;align-items:center;flex-wrap:wrap;">
+  <div style="width:3.5rem;height:3.5rem;border-radius:50%;background:#4f46e5;color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.2rem;font-weight:700;flex-shrink:0;">
+    {{ employee.first_name|first|upper }}{{ employee.last_name|first|upper }}
+  </div>
+  <div style="flex:1;min-width:0;">
+    <h2 style="margin:0;font-size:1.05rem;font-weight:700;color:#1e293b;">{{ employee.get_full_name }}</h2>
+    <p style="margin:.2rem 0 0;color:#64748b;font-size:.8rem;">
+      @{{ employee.username }}
+      {% if employee.employee_profile.is_guard %}
+        · <span style="background:#ede9fe;color:#7c3aed;padding:.1rem .4rem;border-radius:.25rem;font-size:.72rem;font-weight:600;">{% trans "Guard" %}</span>
+      {% else %}
+        · <span style="background:#f0f9ff;color:#0369a1;padding:.1rem .4rem;border-radius:.25rem;font-size:.72rem;font-weight:600;">{% trans "Staff" %}</span>
+      {% endif %}
+      {% if employee.employee_profile.job_title %}· {{ employee.employee_profile.job_title }}{% endif %}
+    </p>
+  </div>
+  <!-- Today live badge -->
+  {% if today_status %}
+  <div style="text-align:end;flex-shrink:0;">
+    <p style="font-size:.72rem;color:#64748b;margin:0 0 .25rem;">{% trans "Today" %}</p>
+    {% if today_status.is_absent %}
+      <span style="background:#fef2f2;color:#dc2626;padding:.25rem .75rem;border-radius:.5rem;font-weight:700;font-size:.85rem;">✗ {% trans "Absent" %}</span>
+    {% elif today_status.late_minutes > 0 %}
+      <span style="background:#fffbeb;color:#d97706;padding:.25rem .75rem;border-radius:.5rem;font-weight:700;font-size:.85rem;">⏱ {% trans "Late" %} ({{ today_status.late_minutes }}min)</span>
+    {% else %}
+      <span style="background:#ecfdf5;color:#059669;padding:.25rem .75rem;border-radius:.5rem;font-weight:700;font-size:.85rem;">✓ {% trans "Present" %}</span>
+    {% endif %}
+    {% if today_status.first_check_in %}
+    <p style="font-size:.72rem;color:#94a3b8;margin:.25rem 0 0;">
+      In: {{ today_status.first_check_in|time:"H:i" }}
+      {% if today_status.last_check_out %}· Out: {{ today_status.last_check_out|time:"H:i" }}{% endif %}
+    </p>
+    {% endif %}
+  </div>
+  {% endif %}
+  <!-- Manual attendance shortcut -->
+  <a href="{% url 'employees:manual_attendance' %}?employee={{ employee.pk }}&date={{ today_status|date:'Y-m-d'|default:'' }}"
+     style="padding:.4rem .9rem;border:1px solid #e2e8f0;border-radius:.5rem;font-size:.8rem;color:#4f46e5;text-decoration:none;font-weight:500;flex-shrink:0;">
+    ✏️ {% trans "Manual Entry" %}
+  </a>
+</div>
+
+<!-- Stats row — 4 cards -->
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin-bottom:1.25rem;">
+  <div style="background:#fff;border:1px solid #e2e8f0;border-radius:.75rem;padding:1rem;text-align:center;">
+    <p style="font-size:1.5rem;font-weight:700;color:#059669;margin:0;">{{ total_present }}</p>
+    <p style="font-size:.72rem;color:#64748b;margin:.2rem 0 0;">{% trans "Present" %}</p>
+  </div>
+  <div style="background:#fff;border:1px solid #e2e8f0;border-radius:.75rem;padding:1rem;text-align:center;">
+    <p style="font-size:1.5rem;font-weight:700;color:#dc2626;margin:0;">{{ total_absent }}</p>
+    <p style="font-size:.72rem;color:#64748b;margin:.2rem 0 0;">{% trans "Absent" %}</p>
+  </div>
+  <div style="background:#fff;border:1px solid #e2e8f0;border-radius:.75rem;padding:1rem;text-align:center;">
+    <p style="font-size:1.5rem;font-weight:700;color:#d97706;margin:0;">{{ total_late }}</p>
+    <p style="font-size:.72rem;color:#64748b;margin:.2rem 0 0;">{% trans "Late Days" %}</p>
+  </div>
+  <div style="background:#fff;border:1px solid #e2e8f0;border-radius:.75rem;padding:1rem;text-align:center;">
+    <p style="font-size:1.5rem;font-weight:700;color:#475569;margin:0;">{{ avg_late_mins }}</p>
+    <p style="font-size:.72rem;color:#64748b;margin:.2rem 0 0;">{% trans "Avg Late (min)" %}</p>
+  </div>
+</div>
+
+<!-- Attendance history table -->
+<div style="background:#fff;border:1px solid #e2e8f0;border-radius:.75rem;overflow:hidden;margin-bottom:1.25rem;">
+  <div style="padding:.875rem 1.25rem;border-bottom:1px solid #f1f5f9;display:flex;align-items:center;justify-content:space-between;">
+    <h3 style="font-size:.875rem;font-weight:700;color:#1e293b;margin:0;">{% trans "Attendance History — Last 30 Days" %}</h3>
+    <a href="{% url 'employees:manual_attendance' %}?employee={{ employee.pk }}"
+       style="font-size:.78rem;color:#4f46e5;text-decoration:none;">+ {% trans "Add Manual" %}</a>
+  </div>
+  {% if summaries %}
+  <table style="width:100%;border-collapse:collapse;">
+    <thead>
+      <tr style="background:#f8fafc;">
+        <th style="padding:.575rem 1rem;text-align:start;font-size:.72rem;font-weight:600;color:#64748b;text-transform:uppercase;">{% trans "Date" %}</th>
+        <th style="padding:.575rem 1rem;text-align:start;font-size:.72rem;font-weight:600;color:#64748b;text-transform:uppercase;">{% trans "Status" %}</th>
+        <th style="padding:.575rem 1rem;text-align:start;font-size:.72rem;font-weight:600;color:#64748b;text-transform:uppercase;">{% trans "Check In" %}</th>
+        <th style="padding:.575rem 1rem;text-align:start;font-size:.72rem;font-weight:600;color:#64748b;text-transform:uppercase;">{% trans "Check Out" %}</th>
+        <th style="padding:.575rem 1rem;text-align:start;font-size:.72rem;font-weight:600;color:#64748b;text-transform:uppercase;">{% trans "Worked" %}</th>
+        <th style="padding:.575rem 1rem;text-align:start;font-size:.72rem;font-weight:600;color:#64748b;text-transform:uppercase;">{% trans "Late (min)" %}</th>
+        <th style="padding:.575rem 1rem;text-align:end;font-size:.72rem;font-weight:600;color:#64748b;text-transform:uppercase;">{% trans "Edit" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for s in summaries %}
+      <tr style="border-bottom:1px solid #f1f5f9;">
+        <td style="padding:.625rem 1rem;font-size:.85rem;color:#334155;font-weight:500;">{{ s.date }}</td>
+        <td style="padding:.625rem 1rem;">
+          {% if s.is_absent %}<span style="background:#fef2f2;color:#dc2626;padding:.1rem .45rem;border-radius:.25rem;font-size:.72rem;font-weight:600;">{% trans "Absent" %}</span>
+          {% elif s.late_minutes > 0 %}<span style="background:#fffbeb;color:#d97706;padding:.1rem .45rem;border-radius:.25rem;font-size:.72rem;font-weight:600;">{% trans "Late" %}</span>
+          {% else %}<span style="background:#ecfdf5;color:#059669;padding:.1rem .45rem;border-radius:.25rem;font-size:.72rem;font-weight:600;">{% trans "Present" %}</span>{% endif %}
+        </td>
+        <td style="padding:.625rem 1rem;font-size:.85rem;color:#475569;">{{ s.first_check_in|time:"H:i"|default:"—" }}</td>
+        <td style="padding:.625rem 1rem;font-size:.85rem;color:#475569;">{{ s.last_check_out|time:"H:i"|default:"—" }}</td>
+        <td style="padding:.625rem 1rem;font-size:.85rem;color:#475569;">{{ s.worked_minutes }}min</td>
+        <td style="padding:.625rem 1rem;font-size:.85rem;{% if s.late_minutes > 0 %}color:#d97706;font-weight:600;{% else %}color:#475569;{% endif %}">{{ s.late_minutes }}</td>
+        <td style="padding:.625rem 1rem;text-align:end;">
+          <a href="{% url 'employees:manual_attendance' %}?employee={{ employee.pk }}&date={{ s.date }}"
+             style="font-size:.72rem;color:#64748b;text-decoration:none;">✏️</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p style="padding:2rem;text-align:center;color:#94a3b8;font-size:.875rem;">{% trans "No records in the last 30 days." %}</p>
+  {% endif %}
+</div>
+
+<!-- Justifications -->
+<div style="background:#fff;border:1px solid #e2e8f0;border-radius:.75rem;overflow:hidden;">
+  <div style="padding:.875rem 1.25rem;border-bottom:1px solid #f1f5f9;">
+    <h3 style="font-size:.875rem;font-weight:700;color:#1e293b;margin:0;">{% trans "Absence Justifications" %}</h3>
+  </div>
+  {% if justifications %}
+  <table style="width:100%;border-collapse:collapse;">
+    <thead>
+      <tr style="background:#f8fafc;">
+        <th style="padding:.575rem 1rem;text-align:start;font-size:.72rem;font-weight:600;color:#64748b;text-transform:uppercase;">{% trans "Date" %}</th>
+        <th style="padding:.575rem 1rem;text-align:start;font-size:.72rem;font-weight:600;color:#64748b;text-transform:uppercase;">{% trans "Reason" %}</th>
+        <th style="padding:.575rem 1rem;text-align:start;font-size:.72rem;font-weight:600;color:#64748b;text-transform:uppercase;">{% trans "Status" %}</th>
+        <th style="padding:.575rem 1rem;text-align:start;font-size:.72rem;font-weight:600;color:#64748b;text-transform:uppercase;">{% trans "Actions" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for j in justifications %}
+      <tr style="border-bottom:1px solid #f1f5f9;">
+        <td style="padding:.625rem 1rem;font-size:.85rem;color:#334155;">{{ j.date }}</td>
+        <td style="padding:.625rem 1rem;font-size:.85rem;color:#475569;max-width:18rem;">{{ j.reason|truncatechars:80 }}</td>
+        <td style="padding:.625rem 1rem;">
+          {% if j.status == "APPROVED" %}<span style="background:#ecfdf5;color:#059669;padding:.1rem .45rem;border-radius:.25rem;font-size:.72rem;font-weight:600;">{% trans "Approved" %}</span>
+          {% elif j.status == "REJECTED" %}<span style="background:#fef2f2;color:#dc2626;padding:.1rem .45rem;border-radius:.25rem;font-size:.72rem;font-weight:600;">{% trans "Rejected" %}</span>
+          {% else %}<span style="background:#f1f5f9;color:#64748b;padding:.1rem .45rem;border-radius:.25rem;font-size:.72rem;font-weight:600;">{% trans "Pending" %}</span>{% endif %}
+        </td>
+        <td style="padding:.625rem 1rem;">
+          {% if j.status == "PENDING" %}
+          <form method="post" action="{% url 'employees:review_justification' j.pk %}" style="display:inline-flex;gap:.4rem;">
+            {% csrf_token %}
+            <button name="action" value="approve" style="padding:.2rem .55rem;background:#059669;color:#fff;border:none;border-radius:.25rem;font-size:.75rem;cursor:pointer;">{% trans "Approve" %}</button>
+            <button name="action" value="reject" style="padding:.2rem .55rem;background:#dc2626;color:#fff;border:none;border-radius:.25rem;font-size:.75rem;cursor:pointer;">{% trans "Reject" %}</button>
+          </form>
+          {% else %}
+            <span style="font-size:.75rem;color:#94a3b8;">{{ j.reviewed_at|date:"d M Y"|default:"—" }}</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p style="padding:2rem;text-align:center;color:#94a3b8;font-size:.875rem;">{% trans "No justifications submitted." %}</p>
+  {% endif %}
+</div>
+{% endblock %}

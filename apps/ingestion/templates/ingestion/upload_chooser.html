@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}Data Ingestion{% endblock %}
+{% block page_title %}Data Ingestion{% endblock %}
+{% block page_subtitle %}
+  <p class="text-xs text-muted mt-0.5">{% trans "Upload department rosters and timetable exports." %}</p>
+{% endblock %}
+
+{% block content %}
+<div class="grid sm:grid-cols-3 gap-4 max-w-4xl">
+
+  <a href="{% url 'ingestion:upload_fet' %}"
+     class="block bg-white border border-border rounded-lg p-5 hover:shadow-sm hover:border-indigo-300 transition-colors">
+    <div class="w-10 h-10 rounded-md bg-indigo-100 text-indigo-700 flex items-center justify-center mb-3">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75" />
+      </svg>
+    </div>
+    <h3 class="text-sm font-semibold text-slate-800">{% trans "FET Timetable" %}</h3>
+    <p class="text-xs text-muted mt-1">Upload a FET XML export to materialise the semester's
+       timetable across courses, sections, groups, classrooms, and teacher accounts.</p>
+  </a>
+
+  <a href="{% url 'ingestion:upload_students' %}"
+     class="block bg-white border border-border rounded-lg p-5 hover:shadow-sm hover:border-indigo-300 transition-colors">
+    <div class="w-10 h-10 rounded-md bg-emerald-100 text-emerald-700 flex items-center justify-center mb-3">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" />
+      </svg>
+    </div>
+    <h3 class="text-sm font-semibold text-slate-800">{% trans "Student Roster" %}</h3>
+    <p class="text-xs text-muted mt-1">Upload one Excel canvas (specialty + semester) at a time.
+       Re-imports update existing students; missing rows soft-deactivate.</p>
+  </a>
+
+  <a href="{% url 'ingestion:upload_employees' %}"
+     class="block bg-white border border-border rounded-lg p-5 hover:shadow-sm hover:border-amber-300 transition-colors">
+    <div class="w-10 h-10 rounded-md bg-amber-100 text-amber-700 flex items-center justify-center mb-3">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 14.15v4.073a1.875 1.875 0 01-1.875 1.875h-12.75A1.875 1.875 0 013.75 18.223V14.15M12 12.75l-3.75-3.75m0 0L12 5.25m-3.75 3.75h9" />
+      </svg>
+    </div>
+    <h3 class="text-sm font-semibold text-slate-800">{% trans "Employee Roster" %}</h3>
+    <p class="text-xs text-muted mt-1">Upload an Excel file to register or update employee accounts.
+       Re-imports update existing employees; new rows create accounts.</p>
+  </a>
+
+</div>
+
+<div class="mt-8 bg-amber-50 border border-amber-200 rounded-lg p-4 max-w-3xl">
+  <p class="text-xs text-amber-800">
+    <strong>Two-step process.</strong> Each upload first produces a preview report
+    showing the exact creates / updates / skips. Nothing is written to the database
+    until you confirm on the preview page. You can cancel at any time.
+  </p>
+</div>
+{% endblock %}

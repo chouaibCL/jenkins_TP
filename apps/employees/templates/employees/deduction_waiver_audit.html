@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Waiver Audit Trail" %}{% endblock %}
+{% block page_title %}{% trans "Waiver Audit Trail" %}{% endblock %}
+
+{% block extra_head %}
+<style>
+  .audit-header  { display:flex; align-items:center; justify-content:space-between; margin-bottom:1.5rem; flex-wrap:wrap; gap:.75rem; }
+  .audit-header h1{ font-size:1.2rem; font-weight:700; color:#1e293b; margin:0; }
+  .immutable-banner{ background:#fdf4ff; border:1.5px solid #e9d5ff; border-radius:.75rem; padding:1rem 1.25rem; margin-bottom:1.5rem; display:flex; align-items:center; gap:.75rem; }
+  .immutable-icon { font-size:1.5rem; flex-shrink:0; }
+  .immutable-text { font-size:.82rem; color:#7c3aed; }
+  .immutable-text strong { display:block; font-weight:700; margin-bottom:.15rem; color:#6d28d9; }
+  .table-card    { background:#fff; border:1px solid #e2e8f0; border-radius:.75rem; overflow:hidden; }
+  .table-wrap    { overflow-x:auto; }
+  table          { width:100%; border-collapse:collapse; font-size:.84rem; }
+  th             { background:#f8fafc; padding:.6rem .875rem; text-align:left; font-size:.73rem; font-weight:600; color:#64748b; border-bottom:2px solid #e2e8f0; white-space:nowrap; }
+  td             { padding:.65rem .875rem; border-bottom:1px solid #f1f5f9; vertical-align:middle; }
+  tr:last-child td{ border-bottom:none; }
+  tr:hover td    { background:#faf5ff; }
+  .btn           { display:inline-flex; align-items:center; gap:.35rem; padding:.4rem .85rem; border-radius:.45rem; font-size:.82rem; font-weight:600; cursor:pointer; border:none; text-decoration:none; }
+  .btn-outline   { background:#fff; color:#374151; border:1px solid #d1d5db; }
+  .btn-primary   { background:#4f46e5; color:#fff; }
+  .counter-badge { background:#7c3aed; color:#fff; padding:.2rem .65rem; border-radius:.75rem; font-size:.75rem; font-weight:700; margin-inline-start:.5rem; }
+  .reason-text   { font-size:.78rem; color:#475569; max-width:260px; }
+  .admin-name    { font-weight:600; color:#7c3aed; }
+  .emp-name      { font-weight:600; color:#1e293b; }
+  .empty-state   { text-align:center; padding:3rem 1rem; color:#94a3b8; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- Header -->
+<div class="audit-header">
+  <div>
+    <h1>🛡 {% trans "Waiver Audit Trail" %}
+      <span class="counter-badge">{{ total }}</span>
+    </h1>
+    <p style="font-size:.82rem;color:#64748b;margin:.2rem 0 0;">
+      {% trans "Read-only. All waiver actions are recorded here permanently." %}
+    </p>
+  </div>
+  <a href="{% url 'employees:salary_deductions' %}" class="btn btn-outline">← {% trans "Back to Deductions" %}</a>
+</div>
+
+<!-- Immutability notice -->
+<div class="immutable-banner">
+  <div class="immutable-icon">🔒</div>
+  <div class="immutable-text">
+    <strong>{% trans "Immutable Audit Trail — Compliance Notice" %}</strong>
+    {% trans "Every record in this log is permanently stored and cannot be edited or deleted. This trail provides full transparency for payroll compliance and administrative accountability. Each entry captures the exact employee, absence date, deduction amount, approving admin, timestamp, and stated reason at the moment the waiver was performed." %}
+  </div>
+</div>
+
+<!-- Audit table -->
+<div class="table-card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>{% trans "Employee" %}</th>
+          <th>{% trans "Absence Date" %}</th>
+          <th>{% trans "Amount Waived (DA)" %}</th>
+          <th>{% trans "Waived By (Admin)" %}</th>
+          <th>{% trans "Waived At" %}</th>
+          <th>{% trans "Reason" %}</th>
+          <th>{% trans "Deduction ID" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in audit_entries %}
+        <tr>
+          <td style="color:#94a3b8;font-size:.75rem;">{{ entry.pk }}</td>
+          <td>
+            <div class="emp-name">{{ entry.employee.get_full_name }}</div>
+          </td>
+          <td style="white-space:nowrap;color:#475569;">{{ entry.absence_date|date:"M j, Y" }}</td>
+          <td style="font-weight:700;color:#dc2626;font-variant-numeric:tabular-nums;">
+            {{ entry.deduction_amount }} DA
+          </td>
+          <td>
+            <div class="admin-name">{{ entry.waived_by.get_full_name }}</div>
+            <div style="font-size:.7rem;color:#94a3b8;">{{ entry.waived_by.username }}</div>
+          </td>
+          <td style="white-space:nowrap;color:#475569;font-size:.8rem;">
+            {{ entry.waived_at|date:"M j, Y" }}<br>
+            <span style="color:#94a3b8;">{{ entry.waived_at|date:"H:i" }}</span>
+          </td>
+          <td>
+            <div class="reason-text" title="{{ entry.waiver_reason }}">
+              {{ entry.waiver_reason|truncatechars:80 }}
+            </div>
+          </td>
+          <td style="font-size:.75rem;color:#94a3b8;">#{{ entry.deduction_id }}</td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="8">
+            <div class="empty-state">
+              <div style="font-size:2rem;margin-bottom:.5rem;">🛡</div>
+              {% trans "No waiver audit records yet. Records will appear here after any deduction is waived." %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if total > 500 %}
+<p style="font-size:.78rem;color:#94a3b8;margin-top:.75rem;text-align:center;">
+  {% trans "Showing latest 500 entries." %} {% trans "Total:" %} {{ total }}
+</p>
+{% endif %}
+
+{% endblock %}

@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Upload Employee Roster" %}{% endblock %}
+{% block page_title %}{% trans "Upload Employee Roster" %}{% endblock %}
+{% block page_subtitle %}
+  <p class="text-xs text-muted mt-0.5">Step 1 of 2 — Upload an Excel file containing employee records. Re-uploads update existing employees.</p>
+{% endblock %}
+
+{% block content %}
+<div x-data="employeesUpload()" class="max-w-2xl">
+
+  <form @submit.prevent="submit()" class="bg-white border border-border rounded-lg p-6 space-y-4">
+
+    <div>
+      <label class="block text-xs font-semibold text-slate-700 mb-1">{% trans "Excel file (.xlsx)" %}</label>
+      <input type="file" accept=".xlsx" @change="file = $event.target.files[0]" required
+             class="block w-full text-sm border border-border rounded-md px-3 py-2">
+    </div>
+
+    <!-- Column format guide -->
+    <div class="bg-slate-50 border border-border rounded-md p-3">
+      <p class="text-xs font-semibold text-slate-700 mb-1">{% trans "Expected columns" %} <span class="text-muted font-normal">({% trans "header row auto-detected" %})</span></p>
+      <ul class="text-xs text-muted space-y-0.5 list-disc pl-4">
+        <li><strong>Nom</strong> / Last Name — <span class="text-danger text-[10px]">{% trans "required" %}</span></li>
+        <li><strong>Prénom</strong> / First Name — <span class="text-danger text-[10px]">{% trans "required" %}</span></li>
+        <li>Poste / Job Title — optional</li>
+        <li>Matricule / Employee ID — optional (used as match key on re-import)</li>
+        <li>Est Gardien / Is Guard — optional ("Oui"/"Oui" or leave blank)</li>
+        <li>Salaire Mensuel / Monthly Salary — optional</li>
+        <li>ID Empreinte / Fingerprint ID — optional</li>
+      </ul>
+    </div>
+
+    <div class="flex items-center justify-between pt-2 border-t border-border">
+      <a href="{% url 'ingestion:upload_chooser' %}" class="text-xs text-muted hover:underline">← {% trans "Back" %}</a>
+      <button type="submit" :disabled="busy"
+              class="px-4 py-2 text-sm font-medium text-white rounded-md disabled:opacity-50"
+              style="background:#f59e0b;">
+        <span x-show="!busy">{% trans "Upload & Preview" %}</span>
+        <span x-show="busy">{% trans "Parsing…" %}</span>
+      </button>
+    </div>
+
+    <template x-if="error">
+      <div class="bg-red-50 border border-red-200 rounded-md p-3 text-xs text-red-700">
+        <pre x-text="error" class="whitespace-pre-wrap font-mono"></pre>
+      </div>
+    </template>
+  </form>
+</div>
+
+<script>
+function employeesUpload() {
+  return {
+    file: null,
+    busy: false,
+    error: null,
+
+    csrf() {
+      const m = document.cookie.match(/csrftoken=([^;]+)/);
+      return m ? m[1] : "";
+    },
+
+    async submit() {
+      if (!this.file) { this.error = "Pick a file first."; return; }
+      this.busy = true; this.error = null;
+      const fd = new FormData();
+      fd.append("file", this.file);
+      try {
+        const res = await fetch("/api/ingestion/employees/preview/", {
+          method: "POST",
+          headers: { "X-CSRFToken": this.csrf() },
+          body: fd,
+        });
+        const body = await res.json();
+        if (!res.ok) throw new Error(JSON.stringify(body, null, 2));
+        window.location.href = `/ingestion/runs/${body.run_id}/preview/`;
+      } catch (e) {
+        this.error = e.message;
+      } finally {
+        this.busy = false;
+      }
+    },
+  };
+}
+</script>
+{% endblock %}

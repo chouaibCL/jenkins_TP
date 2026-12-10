@@ -1,0 +1,257 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Manual Attendance" %}{% endblock %}
+{% block page_title %}{% trans "Manual Attendance Entry" %}{% endblock %}
+{% block nav_emp_manual %}active{% endblock %}
+
+{% block extra_head %}
+<style>
+  .card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: .75rem;
+    padding: 1.25rem;
+  }
+
+  .form-label {
+    display: block;
+    font-size: .8rem;
+    font-weight: 500;
+    color: #374151;
+    margin-bottom: .35rem;
+  }
+
+  .form-input {
+    width: 100%;
+    padding: .5rem .75rem;
+    border: 1px solid #d1d5db;
+    border-radius: .5rem;
+    font-size: .875rem;
+    color: #1e293b;
+    box-sizing: border-box;
+  }
+
+  .form-input:focus {
+    outline: 2px solid #6366f1;
+    border-color: transparent;
+  }
+
+  .log-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: .5rem .75rem;
+    border-radius: .375rem;
+    background: #f8fafc;
+    margin-bottom: .375rem;
+    font-size: .85rem;
+  }
+
+  .log-badge {
+    padding: .1rem .4rem;
+    border-radius: .25rem;
+    font-size: .72rem;
+    font-weight: 600;
+  }
+
+  .log-device-manual {
+    background: #fdf4ff;
+    color: #7e22ce;
+  }
+
+  .log-device-other {
+    background: #f0f9ff;
+    color: #0369a1;
+  }
+
+  .status-pill {
+    display: inline-block;
+    padding: .25rem .75rem;
+    border-radius: .5rem;
+    font-size: .8rem;
+    font-weight: 600;
+  }
+
+  .status-present {
+    background: #ecfdf5;
+    color: #059669;
+  }
+
+  .status-late {
+    background: #fffbeb;
+    color: #d97706;
+  }
+
+  .status-absent {
+    background: #fef2f2;
+    color: #dc2626;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<h1 style="font-size:1.2rem;font-weight:700;color:#1e293b;margin-bottom:1.5rem;">{% trans "Manual Attendance Entry" %}
+</h1>
+
+{% if messages %}
+{% for msg in messages %}
+<div
+  style="padding:.75rem 1rem;border-radius:.5rem;margin-bottom:1rem;background:{% if msg.tags == 'error' %}#fef2f2{% elif msg.tags == 'warning' %}#fffbeb{% else %}#ecfdf5{% endif %};color:{% if msg.tags == 'error' %}#dc2626{% elif msg.tags == 'warning' %}#d97706{% else %}#059669{% endif %};">
+  {{ msg }}
+</div>
+{% endfor %}
+{% endif %}
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:1.25rem;align-items:start;">
+
+  <!-- Left: selector form -->
+  <div>
+    <div class="card" style="margin-bottom:1.25rem;">
+      <h2 style="font-size:.9rem;font-weight:700;color:#1e293b;margin:0 0 1rem;">{% trans "1. Select Employee & Date" %}
+      </h2>
+      <form method="get" action="">
+        <div style="margin-bottom:.875rem;">
+          <label class="form-label">{% trans "Employee" %}</label>
+          <select name="employee" class="form-input" onchange="this.form.submit()" required>
+            <option value="">{% trans "— choose employee —" %}</option>
+            {% for emp in employees %}
+            <option value="{{ emp.pk }}" {% if selected_employee and selected_employee.pk == emp.pk %}selected{% endif %}>
+              {{ emp.get_full_name }}
+              {% if emp.employee_profile.is_guard %}(Guard){% else %}(Staff){% endif %}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="form-label">{% trans "Date" %}</label>
+          <input type="date" name="date" class="form-input" value="{{ selected_date|date:'Y-m-d'|default:today }}"
+            max="{{ today }}" onchange="this.form.submit()">
+        </div>
+      </form>
+    </div>
+
+    <!-- Entry form — only shown when employee+date selected -->
+    {% if selected_employee and selected_date %}
+    <div class="card">
+      <h2 style="font-size:.9rem;font-weight:700;color:#1e293b;margin:0 0 .25rem;">{% trans "2. Record Attendance" %}
+      </h2>
+      <p style="font-size:.78rem;color:#64748b;margin:0 0 1rem;">
+        {{ selected_employee.get_full_name }} · {{ selected_date }}
+      </p>
+
+      <form method="post" action="{% url 'employees:manual_attendance_save' %}">
+        {% csrf_token %}
+        <input type="hidden" name="employee_id" value="{{ selected_employee.pk }}">
+        <input type="hidden" name="date" value="{{ selected_date }}">
+
+        <div style="margin-bottom:.875rem;">
+          <label class="form-label">{% trans "Check-In Time" %} *</label>
+          <input type="time" name="check_in" class="form-input"
+            value="{% if existing_logs %}{{ existing_logs.0.timestamp|time:'H:i' }}{% endif %}" required>
+            <div style="margin-bottom:1rem;">
+              <label class="form-label">{% trans "Check-Out Time" %} <span style="color:#94a3b8;font-weight:400;">({% trans "optional" %})</span></label>
+              {% if existing_logs|length > 1 %}{% with last_log=existing_logs|last %}
+              <input type="time" name="check_out" class="form-input" value="{{ last_log.timestamp|time:'H:i' }}">
+              {% endwith %}{% else %}
+              <input type="time" name="check_out" class="form-input" value="">
+              {% endif %}
+            </div>
+
+          <div
+            style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:.5rem;padding:.625rem .875rem;margin-bottom:1rem;">
+            <p style="font-size:.78rem;color:#0369a1;margin:0;">
+              ℹ️ {% trans "Saving replaces any previous <em>manual</em> logs for this day and re-runs aggregation." %}
+            </p>
+          </div>
+
+          <div style="display:flex;gap:.625rem;">
+            <button type="submit" name="action" value="save"
+              style="flex:1;padding:.575rem;background:#4f46e5;color:#fff;border:none;border-radius:.5rem;font-size:.875rem;font-weight:600;cursor:pointer;">
+              💾 {% trans "Save Attendance" %}
+            </button>
+            {% if existing_logs %}
+            <button type="submit" name="action" value="clear" onclick="return confirm('{% trans " Clear all manual logs
+              for this day?" %}')"
+              style="padding:.575rem .875rem;background:#fef2f2;color:#dc2626;border:1px solid #fca5a5;border-radius:.5rem;font-size:.875rem;font-weight:600;cursor:pointer;">
+              🗑 {% trans "Clear" %}
+            </button>
+            {% endif %}
+          </div>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Right: current day preview -->
+  <div>
+    {% if selected_employee and selected_date %}
+
+    <!-- Existing logs -->
+    <div class="card" style="margin-bottom:1.25rem;">
+      <h2 style="font-size:.9rem;font-weight:700;color:#1e293b;margin:0 0 .875rem;">{% trans "Biometric Logs for This
+        Day" %}</h2>
+      {% if existing_logs %}
+      {% for log in existing_logs %}
+      <div class="log-row">
+        <span style="color:#1e293b;font-weight:500;">{{ log.timestamp|time:"H:i" }}</span>
+        <span
+          class="log-badge {% if log.device_id == 'MANUAL' %}log-device-manual{% else %}log-device-other{% endif %}">
+          {{ log.device_id|default:"unknown" }}
+        </span>
+      </div>
+      {% endfor %}
+      {% else %}
+      <p style="color:#94a3b8;font-size:.85rem;margin:0;">{% trans "No logs recorded for this day." %}</p>
+      {% endif %}
+    </div>
+
+    <!-- Aggregated summary -->
+    <div class="card">
+      <h2 style="font-size:.9rem;font-weight:700;color:#1e293b;margin:0 0 .875rem;">{% trans "Computed Summary" %}</h2>
+      {% if existing_summary %}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-bottom:.875rem;">
+        <div style="background:#f8fafc;border-radius:.5rem;padding:.75rem;text-align:center;">
+          <p style="font-size:1.25rem;font-weight:700;color:#1e293b;margin:0;">{{
+            existing_summary.first_check_in|time:"H:i"|default:"—" }}</p>
+          <p style="font-size:.72rem;color:#64748b;margin:.2rem 0 0;">{% trans "First In" %}</p>
+        </div>
+        <div style="background:#f8fafc;border-radius:.5rem;padding:.75rem;text-align:center;">
+          <p style="font-size:1.25rem;font-weight:700;color:#1e293b;margin:0;">{{
+            existing_summary.last_check_out|time:"H:i"|default:"—" }}</p>
+          <p style="font-size:.72rem;color:#64748b;margin:.2rem 0 0;">{% trans "Last Out" %}</p>
+        </div>
+        <div style="background:#f8fafc;border-radius:.5rem;padding:.75rem;text-align:center;">
+          <p style="font-size:1.25rem;font-weight:700;color:#1e293b;margin:0;">{{ existing_summary.worked_minutes }}min
+          </p>
+          <p style="font-size:.72rem;color:#64748b;margin:.2rem 0 0;">{% trans "Worked" %}</p>
+        </div>
+        <div style="background:#f8fafc;border-radius:.5rem;padding:.75rem;text-align:center;">
+          <p style="font-size:1.25rem;font-weight:700;color:#d97706;margin:0;">{{ existing_summary.late_minutes }}min
+          </p>
+          <p style="font-size:.72rem;color:#64748b;margin:.2rem 0 0;">{% trans "Late" %}</p>
+        </div>
+      </div>
+      {% if existing_summary.is_absent %}
+      <span class="status-pill status-absent">✗ {% trans "Absent" %}</span>
+      {% elif existing_summary.late_minutes > 0 %}
+      <span class="status-pill status-late">⏱ {% trans "Late" %}</span>
+      {% else %}
+      <span class="status-pill status-present">✓ {% trans "Present" %}</span>
+      {% endif %}
+      {% else %}
+      <p style="color:#94a3b8;font-size:.85rem;margin:0;">{% trans "No summary computed yet — save attendance above to
+        generate one." %}</p>
+      {% endif %}
+    </div>
+
+    {% else %}
+    <div class="card" style="text-align:center;padding:2.5rem;">
+      <p style="font-size:2rem;margin:0;">📋</p>
+      <p style="color:#94a3b8;margin:.5rem 0 0;font-size:.875rem;">{% trans "Select an employee and date on the left to
+        begin." %}</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

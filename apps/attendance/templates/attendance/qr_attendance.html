@@ -1,0 +1,735 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "QR Code Attendance" %}{% endblock %}
+{% block nav_qr_attendance %}active{% endblock %}
+
+{% block content %}
+<div
+  x-data="qrAttendance({{ initial_session_id|default:'null' }})"
+  x-init="init()"
+  class="page-fade-in"
+  style="max-width:1100px;margin:0 auto;"
+>
+
+  {# ══════════════════════════════════════════════════════════════════ #}
+  {# ── ATTENDANCE TYPE MODAL ── #}
+  {# ══════════════════════════════════════════════════════════════════ #}
+  <div
+    x-show="showTypeModal"
+    x-transition:enter="modal-enter"
+    x-transition:enter-start="modal-enter-start"
+    x-transition:enter-end="modal-enter-end"
+    x-transition:leave="modal-leave"
+    x-transition:leave-start="modal-leave-start"
+    x-transition:leave-end="modal-leave-end"
+    style="position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:1rem;"
+    @click.self="closeTypeModal()"
+    aria-modal="true"
+    role="dialog"
+  >
+    {# Backdrop #}
+    <div style="position:absolute;inset:0;background:rgba(15,23,42,.45);backdrop-filter:blur(4px);"></div>
+
+    {# Modal card #}
+    <div
+      style="position:relative;background:#fff;border-radius:20px;box-shadow:0 24px 64px rgba(0,0,0,.18);width:100%;max-width:420px;padding:2rem;overflow:hidden;"
+      @click.stop
+    >
+      {# Close button #}
+      <button
+        @click="closeTypeModal()"
+        style="position:absolute;top:1rem;right:1rem;background:none;border:none;cursor:pointer;color:#94a3b8;padding:.25rem;border-radius:8px;transition:color .15s;"
+        @mouseenter="$el.style.color='#475569'" @mouseleave="$el.style.color='#94a3b8'"
+        aria-label="Close"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="width:1.1rem;height:1.1rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+
+      {# Session info header #}
+      <div style="margin-bottom:1.5rem;">
+        <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.5rem;">
+          <div style="width:2.5rem;height:2.5rem;background:linear-gradient(135deg,#4f46e5,#7c3aed);border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="#fff" style="width:1.1rem;height:1.1rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"/></svg>
+          </div>
+          <div>
+            <p style="font-weight:800;color:#0f172a;margin:0;font-size:1rem;" x-text="pendingSession && pendingSession.course_name"></p>
+            <div style="display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;margin-top:.15rem;">
+              <span style="font-size:.7rem;font-weight:700;background:#e0e7ff;color:#4338ca;padding:.15rem .5rem;border-radius:999px;" x-text="pendingSession && pendingSession.session_type"></span>
+              <span style="font-size:.75rem;color:#64748b;" x-text="pendingSession && (pendingSession.start_time + ' – ' + pendingSession.end_time)"></span>
+              <span style="font-size:.75rem;color:#94a3b8;" x-show="pendingSession && pendingSession.room" x-text="'· ' + (pendingSession && pendingSession.room)"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {# Divider #}
+      <div style="height:1px;background:#f1f5f9;margin-bottom:1.25rem;"></div>
+
+      <p style="font-size:.8rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#94a3b8;margin:0 0 .875rem;">{% trans "Choose attendance method" %}</p>
+
+      {# Option 1: QR Code #}
+      <button
+        @click="confirmQR()"
+        style="width:100%;display:flex;align-items:center;gap:1rem;padding:1rem 1.1rem;border-radius:14px;border:2px solid #e0e7ff;background:#fafbff;cursor:pointer;transition:all .18s;margin-bottom:.75rem;text-align:left;"
+        @mouseenter="$el.style.borderColor='#a5b4fc';$el.style.background='#f0f4ff';$el.style.transform='translateY(-1px)'"
+        @mouseleave="$el.style.borderColor='#e0e7ff';$el.style.background='#fafbff';$el.style.transform=''"
+      >
+        <div style="width:2.75rem;height:2.75rem;background:linear-gradient(135deg,#4f46e5,#7c3aed);border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="#fff" style="width:1.2rem;height:1.2rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5zM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5zM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0113.5 9.375v-4.5z"/></svg>
+        </div>
+        <div style="flex:1;">
+          <p style="font-weight:700;color:#1e293b;margin:0 0 .2rem;font-size:.95rem;">{% trans "QR Code" %}</p>
+          <p style="font-size:.78rem;color:#64748b;margin:0;">{% trans "Generate a QR code for students to scan" %}</p>
+        </div>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="#a5b4fc" style="width:1rem;height:1rem;flex-shrink:0;"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
+      </button>
+
+      {# Option 2: Manual Attendance #}
+      <button
+        @click="confirmManual()"
+        style="width:100%;display:flex;align-items:center;gap:1rem;padding:1rem 1.1rem;border-radius:14px;border:2px solid #d1fae5;background:#f0fdf8;cursor:pointer;transition:all .18s;text-align:left;"
+        @mouseenter="$el.style.borderColor='#6ee7b7';$el.style.background='#ecfdf5';$el.style.transform='translateY(-1px)'"
+        @mouseleave="$el.style.borderColor='#d1fae5';$el.style.background='#f0fdf8';$el.style.transform=''"
+      >
+        <div style="width:2.75rem;height:2.75rem;background:linear-gradient(135deg,#059669,#10b981);border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="#fff" style="width:1.2rem;height:1.2rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25zM6.75 12h.008v.008H6.75V12zm0 3h.008v.008H6.75V15zm0 3h.008v.008H6.75V18z"/></svg>
+        </div>
+        <div style="flex:1;">
+          <p style="font-weight:700;color:#1e293b;margin:0 0 .2rem;font-size:.95rem;">{% trans "Manual Attendance" %}</p>
+          <p style="font-size:.78rem;color:#64748b;margin:0;">{% trans "Mark each student present or absent manually" %}</p>
+        </div>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="#6ee7b7" style="width:1rem;height:1rem;flex-shrink:0;"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
+      </button>
+    </div>
+  </div>
+
+  {# ── Header ── #}
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.75rem;flex-wrap:wrap;gap:.75rem;">
+    <div>
+      <h1 style="font-size:1.5rem;font-weight:800;color:#0f172a;margin:0;letter-spacing:-.02em;">{% trans "QR Code Attendance" %}</h1>
+      <p style="color:#64748b;font-size:.875rem;margin:.3rem 0 0;" x-text="weekLabel"></p>
+    </div>
+    <button
+      x-show="activeSession"
+      @click="closeSession()"
+      style="display:flex;align-items:center;gap:.4rem;padding:.5rem 1rem;border-radius:10px;border:1.5px solid #e2e8f0;background:#fff;color:#475569;font-size:.875rem;cursor:pointer;font-weight:600;transition:all .15s;"
+      @mouseenter="$el.style.borderColor='#94a3b8';$el.style.color='#1e293b'"
+      @mouseleave="$el.style.borderColor='#e2e8f0';$el.style.color='#475569'"
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="width:.9rem;height:.9rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18"/></svg>
+      {% trans "Back to Sessions" %}
+    </button>
+  </div>
+
+  {# ── Loading ── #}
+  <div x-show="loading && !activeSession" style="text-align:center;padding:4rem;color:#94a3b8;">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:2rem;height:2rem;animation:spin 1s linear infinite;margin:0 auto .75rem;display:block;"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99"/></svg>
+    <p style="font-size:.9rem;">{% trans "Loading sessions…" %}</p>
+  </div>
+
+  {# ══════════════════════════════════════════════════════════════════ #}
+  {# ── SESSION LIST ── #}
+  {# ══════════════════════════════════════════════════════════════════ #}
+  <div x-show="!activeSession && !loading">
+
+    <template x-if="sessions.length === 0">
+      <div style="text-align:center;padding:4rem;background:#f8fafc;border-radius:16px;border:2px dashed #e2e8f0;">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="#94a3b8" style="width:2.5rem;height:2.5rem;margin:0 auto .75rem;display:block;"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"/></svg>
+        <p style="color:#64748b;font-weight:600;">{% trans "No sessions scheduled for this week." %}</p>
+      </div>
+    </template>
+
+    <template x-if="sessions.length > 0">
+      <div>
+
+        {# ── Today ── #}
+        <template x-if="todaySessions.length > 0">
+          <div style="margin-bottom:1.75rem;">
+            <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.75rem;">
+              <span style="width:8px;height:8px;background:#22c55e;border-radius:50%;display:inline-block;box-shadow:0 0 0 3px rgba(34,197,94,.2);"></span>
+              <p style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#475569;margin:0;">{% trans "Today" %}</p>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:.625rem;">
+              <template x-for="s in todaySessions" :key="s.session_id">
+                <div
+                  @click="openSession(s)"
+                  style="border-radius:14px;padding:1.1rem 1.4rem;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:all .18s;background:#fff;border:1.5px solid #e0e7ff;box-shadow:0 2px 10px rgba(79,70,229,.07);"
+                  @mouseenter="$el.style.transform='translateY(-2px)';$el.style.boxShadow='0 6px 20px rgba(79,70,229,.13)';$el.style.borderColor='#a5b4fc'"
+                  @mouseleave="$el.style.transform='';$el.style.boxShadow='0 2px 10px rgba(79,70,229,.07)';$el.style.borderColor='#e0e7ff'"
+                >
+                  <div style="flex:1;min-width:0;">
+                    <div style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin-bottom:.3rem;">
+                      <p style="font-weight:700;color:#1e293b;margin:0;font-size:1rem;" x-text="s.course_name"></p>
+                      <span style="font-size:.7rem;font-weight:700;background:#e0e7ff;color:#4338ca;padding:.18rem .55rem;border-radius:999px;" x-text="s.session_type"></span>
+                      <span x-show="s.submitted" style="font-size:.7rem;font-weight:700;background:#dcfce7;color:#15803d;padding:.18rem .55rem;border-radius:999px;">{% trans "Submitted" %}</span>
+                    </div>
+                    <p style="color:#64748b;font-size:.82rem;margin:0;" x-text="s.start_time + ' – ' + s.end_time + ' · ' + s.room"></p>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:1rem;flex-shrink:0;margin-inline-start:1rem;">
+                    {# Mini attendance badge #}
+                    <div style="text-align:right;" x-show="s.total_enrolled > 0">
+                      <p style="font-size:1.1rem;font-weight:800;color:#4f46e5;margin:0;" x-text="s.present_count + '/' + s.total_enrolled"></p>
+                      <p style="font-size:.68rem;color:#94a3b8;margin:0;">{% trans "scanned" %}</p>
+                    </div>
+                    <div style="width:2.25rem;height:2.25rem;background:#e0e7ff;border-radius:10px;display:flex;align-items:center;justify-content:center;">
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="#4f46e5" style="width:1rem;height:1rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5zM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5zM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0113.5 9.375v-4.5z"/></svg>
+                    </div>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </div>
+        </template>
+
+        {# ── Rest of Week ── #}
+        <template x-if="otherSessions.length > 0">
+          <div>
+            <p style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#94a3b8;margin-bottom:.75rem;">{% trans "Rest of Week" %}</p>
+            <div style="display:flex;flex-direction:column;gap:.5rem;">
+              <template x-for="s in otherSessions" :key="s.session_id">
+                <div
+                  @click="openSession(s)"
+                  style="border-radius:12px;padding:.9rem 1.25rem;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:all .15s;background:#f8fafc;border:1.5px solid #e2e8f0;opacity:.8;"
+                  @mouseenter="$el.style.opacity='1';$el.style.background='#fff';$el.style.transform='translateY(-1px)'"
+                  @mouseleave="$el.style.opacity='.8';$el.style.background='#f8fafc';$el.style.transform=''"
+                >
+                  <div style="flex:1;min-width:0;">
+                    <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.2rem;flex-wrap:wrap;">
+                      <p style="font-weight:600;color:#334155;margin:0;font-size:.9rem;" x-text="s.course_name"></p>
+                      <span style="font-size:.68rem;font-weight:600;background:#f1f5f9;color:#64748b;padding:.15rem .45rem;border-radius:999px;" x-text="s.session_type"></span>
+                    </div>
+                    <p style="color:#94a3b8;font-size:.78rem;margin:0;" x-text="formatDate(s.date) + ' · ' + s.start_time + ' – ' + s.end_time + ' · ' + s.room"></p>
+                  </div>
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="#cbd5e1" style="width:1rem;height:1rem;flex-shrink:0;margin-inline-start:.75rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
+                </div>
+              </template>
+            </div>
+          </div>
+        </template>
+      </div>
+    </template>
+  </div>
+
+  {# ══════════════════════════════════════════════════════════════════ #}
+  {# ── QR DISPLAY PANEL (Normal) ── #}
+  {# ══════════════════════════════════════════════════════════════════ #}
+  <div x-show="activeSession && !fullscreen">
+
+    {# ── Timing error banner ─────────────────────────────────────── #}
+    <template x-if="timingError">
+      <div style="margin-bottom:1rem;padding:.85rem 1.1rem;border-radius:12px;background:#fff7ed;border:1.5px solid #fed7aa;display:flex;align-items:center;gap:.75rem;">
+        <span style="font-size:1.1rem;">⚠️</span>
+        <p style="color:#9a3412;font-size:.875rem;font-weight:600;margin:0;" x-text="timingError"></p>
+      </div>
+    </template>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.25rem;align-items:start;">
+
+      {# Left: QR Code card #}
+      <div style="background:#fff;border:1.5px solid #e2e8f0;border-radius:18px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,.06);">
+
+        {# Session info bar #}
+        <div style="padding:.875rem 1.25rem;background:linear-gradient(135deg,#4f46e5 0%,#7c3aed 100%);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;">
+          <div>
+            <p style="font-weight:700;color:#fff;margin:0;font-size:.95rem;" x-text="activeSession && activeSession.course_name"></p>
+            <p style="color:rgba(255,255,255,.75);font-size:.78rem;margin:.15rem 0 0;" x-text="activeSession && activeSession.start_time + ' – ' + activeSession.end_time + ' · ' + activeSession.room"></p>
+          </div>
+          <div style="display:flex;gap:.5rem;">
+            <button @click="enterFullscreen()" style="display:flex;align-items:center;gap:.35rem;padding:.4rem .75rem;border-radius:8px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:#fff;font-size:.78rem;cursor:pointer;font-weight:600;transition:background .15s;" @mouseenter="$el.style.background='rgba(255,255,255,.22)'" @mouseleave="$el.style.background='rgba(255,255,255,.12)'">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:.85rem;height:.85rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15"/></svg>
+              {% trans "Fullscreen" %}
+            </button>
+          </div>
+        </div>
+
+        <div style="padding:1.75rem;display:flex;flex-direction:column;align-items:center;">
+          {# QR code container #}
+          <div style="position:relative;margin-bottom:1.25rem;">
+            <div style="padding:10px;background:#fff;border-radius:16px;border:2px solid #e2e8f0;box-shadow:0 2px 12px rgba(0,0,0,.05);">
+              <div id="qr-code-container" :class="refreshing ? 'qr-refreshing' : ''" style="width:220px;height:220px;background:#fff;border-radius:10px;display:flex;align-items:center;justify-content:center;overflow:hidden;"></div>
+            </div>
+
+            {# Expired overlay #}
+            <div x-show="tokenExpired && !refreshing" style="position:absolute;inset:0;background:rgba(255,255,255,.93);border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5rem;">
+              <div style="width:3rem;height:3rem;background:#fef3c7;border-radius:50%;display:flex;align-items:center;justify-content:center;animation:pulse 1s ease infinite;">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="#d97706" style="width:1.5rem;height:1.5rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>
+              </div>
+              <p style="color:#92400e;font-weight:700;font-size:.85rem;margin:0;">{% trans "Refreshing QR…" %}</p>
+            </div>
+          </div>
+
+          {# Countdown #}
+          <div style="width:100%;max-width:240px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.35rem;">
+              <span style="font-size:.72rem;color:#94a3b8;font-weight:500;">{% trans "Refreshes in" %}</span>
+              <span :style="'font-size:1rem;font-weight:800;' + (countdown <= 5 ? 'color:#ef4444' : 'color:#4f46e5')" x-text="countdown + 's'"></span>
+            </div>
+            <div style="width:100%;height:5px;background:#e2e8f0;border-radius:999px;overflow:hidden;">
+              <div :style="'height:100%;border-radius:999px;transition:width 1s linear;background:' + (countdown <= 5 ? 'linear-gradient(90deg,#ef4444,#f87171)' : 'linear-gradient(90deg,#4f46e5,#7c3aed)') + ';width:' + (countdown / 30 * 100) + '%'"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {# Right: Live Attendance Stats #}
+      <div style="background:#fff;border:1.5px solid #e2e8f0;border-radius:18px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,.06);">
+        <div style="padding:.875rem 1.25rem;border-bottom:1px solid #f1f5f9;display:flex;align-items:center;justify-content:space-between;">
+          <div style="display:flex;align-items:center;gap:.5rem;">
+            <span style="width:8px;height:8px;background:#22c55e;border-radius:50%;display:inline-block;" :style="liveStats ? 'animation:pulse 2s ease infinite' : ''"></span>
+            <p style="font-weight:700;color:#1e293b;margin:0;font-size:.9rem;">{% trans "Live Attendance" %}</p>
+          </div>
+          <span style="font-size:.7rem;color:#94a3b8;" x-text="liveStats ? ({% trans "'Last updated: '" %} + lastUpdated) : ''"></span>
+        </div>
+
+        {# Teacher absent warning banner #}
+        <div x-show="liveStats && liveStats.teacher_absent" style="padding:.75rem 1.25rem;background:#ede9fe;border-bottom:1px solid #ddd6fe;display:flex;align-items:center;gap:.6rem;">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="#7c3aed" style="width:1.25rem;height:1.25rem;flex-shrink:0;"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>
+          <span style="font-size:.85rem;font-weight:600;color:#6d28d9;">{% trans "This session was flagged as teacher absent — no attendance was recorded." %}</span>
+        </div>
+
+        {# Stats row #}
+        <div style="padding:1rem 1.25rem;border-bottom:1px solid #f1f5f9;display:grid;grid-template-columns:repeat(3,1fr);gap:.75rem;" x-show="liveStats">
+          <div style="text-align:center;padding:.625rem;background:#f0fdf4;border-radius:12px;">
+            <p style="font-size:1.5rem;font-weight:800;color:#16a34a;margin:0;" x-text="liveStats && liveStats.present_count"></p>
+            <p style="font-size:.68rem;color:#4ade80;font-weight:600;margin:.1rem 0 0;text-transform:uppercase;letter-spacing:.05em;">{% trans "Present" %}</p>
+          </div>
+          <div style="text-align:center;padding:.625rem;background:#fef2f2;border-radius:12px;">
+            <p style="font-size:1.5rem;font-weight:800;color:#dc2626;margin:0;" x-text="liveStats && liveStats.absent_count"></p>
+            <p style="font-size:.68rem;color:#f87171;font-weight:600;margin:.1rem 0 0;text-transform:uppercase;letter-spacing:.05em;">{% trans "Absent" %}</p>
+          </div>
+          <div style="text-align:center;padding:.625rem;background:#eff6ff;border-radius:12px;">
+            <p style="font-size:1.5rem;font-weight:800;color:#2563eb;margin:0;" x-text="liveStats && liveStats.attendance_pct + '%'"></p>
+            <p style="font-size:.68rem;color:#60a5fa;font-weight:600;margin:.1rem 0 0;text-transform:uppercase;letter-spacing:.05em;">{% trans "Rate" %}</p>
+          </div>
+        </div>
+
+        {# Progress bar #}
+        <div style="padding:.75rem 1.25rem;border-bottom:1px solid #f1f5f9;" x-show="liveStats && liveStats.total_enrolled > 0">
+          <div style="display:flex;justify-content:space-between;margin-bottom:.3rem;">
+            <span style="font-size:.72rem;color:#94a3b8;">{% trans "Enrollment progress" %}</span>
+            <span style="font-size:.72rem;color:#64748b;font-weight:600;" x-text="liveStats && liveStats.present_count + ' / ' + liveStats.total_enrolled"></span>
+          </div>
+          <div style="height:6px;background:#f1f5f9;border-radius:999px;overflow:hidden;">
+            <div :style="'height:100%;border-radius:999px;background:linear-gradient(90deg,#22c55e,#4ade80);transition:width .5s ease;width:' + (liveStats ? liveStats.attendance_pct : 0) + '%'"></div>
+          </div>
+        </div>
+
+        {# Present students list #}
+        <div style="max-height:280px;overflow-y:auto;">
+          <div x-show="!liveStats" style="padding:2rem;text-align:center;color:#94a3b8;font-size:.85rem;">
+            {% trans "Loading…" %}
+          </div>
+          <div x-show="liveStats && liveStats.present_students && liveStats.present_students.length === 0" style="padding:2rem;text-align:center;">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="#cbd5e1" style="width:1.75rem;height:1.75rem;margin:0 auto .5rem;display:block;"><path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z"/></svg>
+            <p style="color:#94a3b8;font-size:.82rem;margin:0;">{% trans "No students have scanned yet." %}</p>
+          </div>
+          <template x-for="(student, idx) in (liveStats && liveStats.present_students || [])" :key="student.id">
+            <div
+              style="display:flex;align-items:center;gap:.75rem;padding:.625rem 1.25rem;border-bottom:1px solid #f8fafc;transition:background .12s;"
+              :class="idx === (liveStats.present_students.length - 1) ? 'new-scan-flash' : ''"
+              @mouseenter="$el.style.background='#f8fafc'"
+              @mouseleave="$el.style.background=''"
+            >
+              <div style="width:2rem;height:2rem;background:linear-gradient(135deg,#e0e7ff,#c7d2fe);border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                <span style="font-size:.75rem;font-weight:700;color:#4338ca;" x-text="student.full_name.split(' ').map(n=>n[0]).join('').slice(0,2).toUpperCase()"></span>
+              </div>
+              <div style="flex:1;min-width:0;">
+                <p style="font-weight:600;color:#1e293b;margin:0;font-size:.82rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" x-text="student.full_name"></p>
+                <p style="color:#94a3b8;font-size:.7rem;margin:0;" x-text="formatScanTime(student.scanned_at)"></p>
+              </div>
+              <div style="width:1.5rem;height:1.5rem;background:#dcfce7;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="#16a34a" style="width:.75rem;height:.75rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+              </div>
+            </div>
+          </template>
+        </div>
+
+        {# Absent students list (shown after session ends or when some are missing) #}
+        <div x-show="liveStats && liveStats.absent_students && liveStats.absent_students.length > 0" style="border-top:2px solid #fef2f2;">
+          <div style="padding:.5rem 1.25rem;background:#fef2f2;display:flex;align-items:center;gap:.4rem;">
+            <span style="width:7px;height:7px;background:#ef4444;border-radius:50%;display:inline-block;"></span>
+            <p style="font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#b91c1c;margin:0;">{% trans "Not yet scanned" %}</p>
+            <span style="margin-inline-start:auto;font-size:.75rem;font-weight:700;color:#dc2626;" x-text="liveStats.absent_students.length"></span>
+          </div>
+          <div style="max-height:160px;overflow-y:auto;">
+            <template x-for="student in (liveStats && liveStats.absent_students || [])" :key="student.id">
+              <div
+                style="display:flex;align-items:center;gap:.75rem;padding:.5rem 1.25rem;border-bottom:1px solid #fef2f2;transition:background .12s;"
+                @mouseenter="$el.style.background='#fff1f2'"
+                @mouseleave="$el.style.background=''"
+              >
+                <div style="width:1.75rem;height:1.75rem;background:#fee2e2;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                  <span style="font-size:.65rem;font-weight:700;color:#dc2626;" x-text="student.full_name.split(' ').map(n=>n[0]).join('').slice(0,2).toUpperCase()"></span>
+                </div>
+                <p style="font-weight:600;color:#7f1d1d;margin:0;font-size:.8rem;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" x-text="student.full_name"></p>
+                <div style="width:1.25rem;height:1.25rem;background:#fee2e2;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="#dc2626" style="width:.65rem;height:.65rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# ══════════════════════════════════════════════════════════════════ #}
+  {# ── FULLSCREEN MODE ── #}
+  {# ══════════════════════════════════════════════════════════════════ #}
+  <div x-show="activeSession && fullscreen" style="position:fixed;inset:0;z-index:9999;background:#0f172a;display:flex;gap:2rem;align-items:center;justify-content:center;padding:2rem;">
+    <button @click="exitFullscreen()" style="position:absolute;top:1.25rem;right:1.25rem;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);border-radius:10px;color:#e2e8f0;padding:.5rem .9rem;cursor:pointer;font-size:.82rem;display:flex;align-items:center;gap:.4rem;font-weight:600;">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:.85rem;height:.85rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5M15 15l5.25 5.25"/></svg>
+      {% trans "Exit" %}
+    </button>
+
+    {# QR side #}
+    <div style="text-align:center;">
+      <p style="color:#94a3b8;font-size:.9rem;margin:0 0 .2rem;font-weight:500;" x-text="activeSession && activeSession.course_name"></p>
+      <p style="color:#475569;font-size:.78rem;margin:0 0 1.5rem;" x-text="activeSession && activeSession.start_time + ' – ' + activeSession.end_time + ' · ' + activeSession.room"></p>
+
+      <div id="qr-code-fullscreen" :class="refreshing ? 'qr-refreshing' : ''" style="width:320px;height:320px;background:#fff;border-radius:20px;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;padding:12px;box-sizing:border-box;">
+        <div x-show="tokenExpired && !refreshing" style="position:absolute;inset:0;background:rgba(255,255,255,.95);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5rem;border-radius:20px;">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="#d97706" style="width:2.5rem;height:2.5rem;animation:pulse 1s ease infinite;"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>
+          <p style="color:#92400e;font-weight:700;">{% trans "Refreshing…" %}</p>
+        </div>
+      </div>
+
+      <div style="margin-top:1.5rem;">
+        <span :style="'font-size:3rem;font-weight:900;' + (countdown <= 5 ? 'color:#ef4444' : 'color:#818cf8')" x-text="countdown + 's'"></span>
+        <div style="width:320px;height:6px;background:#1e293b;border-radius:999px;overflow:hidden;margin-top:.6rem;">
+          <div :style="'height:100%;border-radius:999px;transition:width 1s linear;background:' + (countdown <= 5 ? 'linear-gradient(90deg,#ef4444,#f87171)' : 'linear-gradient(90deg,#4f46e5,#818cf8)') + ';width:' + (countdown / 30 * 100) + '%'"></div>
+        </div>
+      </div>
+    </div>
+
+    {# Live stats side (fullscreen) #}
+    <div style="background:#1e293b;border:1px solid #334155;border-radius:20px;width:300px;overflow:hidden;display:flex;flex-direction:column;max-height:70vh;">
+      <div style="padding:.875rem 1.25rem;border-bottom:1px solid #334155;display:flex;align-items:center;gap:.5rem;flex-shrink:0;">
+        <span style="width:8px;height:8px;background:#22c55e;border-radius:50%;animation:pulse 2s ease infinite;display:inline-block;"></span>
+        <p style="color:#e2e8f0;font-weight:700;margin:0;font-size:.9rem;">{% trans "Live" %}</p>
+        <span style="margin-inline-start:auto;font-size:1.1rem;font-weight:800;color:#4ade80;" x-text="liveStats ? liveStats.present_count + '/' + liveStats.total_enrolled : '—'"></span>
+      </div>
+      <div style="overflow-y:auto;flex:1;">
+        {# Present #}
+        <div x-show="liveStats && liveStats.present_students && liveStats.present_students.length > 0" style="padding:.3rem 1rem .2rem;background:rgba(34,197,94,.06);">
+          <p style="font-size:.62rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#4ade80;margin:0;">{% trans "Present" %}</p>
+        </div>
+        <div x-show="!liveStats || !liveStats.present_students || liveStats.present_students.length === 0" style="padding:1.25rem;text-align:center;color:#475569;font-size:.85rem;">
+          {% trans "Waiting for scans…" %}
+        </div>
+        <template x-for="student in (liveStats && liveStats.present_students || [])" :key="student.id">
+          <div style="display:flex;align-items:center;gap:.75rem;padding:.6rem 1rem;border-bottom:1px solid #1e293b;">
+            <div style="width:1.75rem;height:1.75rem;background:#312e81;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+              <span style="font-size:.65rem;font-weight:700;color:#a5b4fc;" x-text="student.full_name.split(' ').map(n=>n[0]).join('').slice(0,2).toUpperCase()"></span>
+            </div>
+            <p style="font-weight:600;color:#e2e8f0;margin:0;font-size:.8rem;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" x-text="student.full_name"></p>
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="#4ade80" style="width:.8rem;height:.8rem;flex-shrink:0;"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+          </div>
+        </template>
+        {# Absent #}
+        <template x-if="liveStats && liveStats.absent_students && liveStats.absent_students.length > 0">
+          <div>
+            <div style="padding:.3rem 1rem .2rem;background:rgba(239,68,68,.08);border-top:1px solid #334155;">
+              <p style="font-size:.62rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#f87171;margin:0;">{% trans "Not scanned" %} (<span x-text="liveStats.absent_students.length"></span>)</p>
+            </div>
+            <template x-for="student in (liveStats.absent_students || [])" :key="student.id">
+              <div style="display:flex;align-items:center;gap:.75rem;padding:.5rem 1rem;border-bottom:1px solid #1e293b;opacity:.7;">
+                <div style="width:1.75rem;height:1.75rem;background:#450a0a;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                  <span style="font-size:.65rem;font-weight:700;color:#fca5a5;" x-text="student.full_name.split(' ').map(n=>n[0]).join('').slice(0,2).toUpperCase()"></span>
+                </div>
+                <p style="font-weight:500;color:#fca5a5;margin:0;font-size:.8rem;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" x-text="student.full_name"></p>
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="#f87171" style="width:.8rem;height:.8rem;flex-shrink:0;"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+              </div>
+            </template>
+          </div>
+        </template>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<style>
+  @keyframes spin     { to { transform: rotate(360deg); } }
+  @keyframes qrFade   { 0%{opacity:0;transform:scale(.96)} 100%{opacity:1;transform:scale(1)} }
+  @keyframes pulse    { 0%,100%{opacity:1} 50%{opacity:.5} }
+  @keyframes slideIn  { from{opacity:0;transform:translateX(12px)} to{opacity:1;transform:none} }
+  @keyframes modalIn  { from{opacity:0;transform:scale(.94) translateY(12px)} to{opacity:1;transform:scale(1) translateY(0)} }
+  @keyframes backdropIn { from{opacity:0} to{opacity:1} }
+  .qr-refreshing      { animation: qrFade .35s ease forwards; }
+  .new-scan-flash     { animation: slideIn .4s cubic-bezier(.22,.68,0,1.2); background:#f0fdf4 !important; }
+  /* Alpine.js transition classes for the modal */
+  [x-show].modal-enter { animation: none; }
+  [x-show][x-transition\:enter] > div:last-child { animation: modalIn .25s cubic-bezier(.22,.68,0,1.2) forwards; }
+  [x-show][x-transition\:enter] > div:first-child { animation: backdropIn .2s ease forwards; }
+</style>
+
+<script>
+function qrAttendance(initialSessionId) {
+  return {
+    sessions:      [],
+    activeSession: null,
+    loading:       true,
+    token:         null,
+    countdown:     30,
+    tokenExpired:  false,
+    timingError:   null,
+    refreshing:    false,
+    fullscreen:    false,
+    liveStats:     null,
+    lastUpdated:   '',
+    _timer:        null,
+    _statsTimer:   null,
+    _qrNormal:     null,
+    _qrFullscreen: null,
+    _prevPresentCount: 0,
+    // ── Modal state ──────────────────────────────────────────────
+    showTypeModal: false,
+    pendingSession: null,
+
+    get weekLabel() {
+      const now = new Date();
+      const opts = { month: 'long', day: 'numeric' };
+      const mon = new Date(now); mon.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+      const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+      return mon.toLocaleDateString(undefined, opts) + ' – ' + sun.toLocaleDateString(undefined, opts);
+    },
+
+    get todaySessions()  { return this.sessions.filter(s => s.is_today); },
+    get otherSessions()  { return this.sessions.filter(s => !s.is_today); },
+
+    async init() {
+      await this.fetchSessions();
+      if (initialSessionId) {
+        const s = this.sessions.find(x => x.session_id === initialSessionId);
+        if (s) this.showSessionModal(s);
+      }
+    },
+
+    async fetchSessions() {
+      this.loading = true;
+      try {
+        const r = await fetch('/api/attendance/qr/my-sessions/', { credentials: 'same-origin' });
+        this.sessions = await r.json();
+      } catch(e) { console.error(e); }
+      this.loading = false;
+    },
+
+    formatDate(iso) {
+      return new Date(iso + 'T00:00:00').toLocaleDateString(undefined, { weekday:'short', month:'short', day:'numeric' });
+    },
+
+    formatScanTime(iso) {
+      return new Date(iso).toLocaleTimeString(undefined, { hour:'2-digit', minute:'2-digit', second:'2-digit' });
+    },
+
+    // ── Modal: show attendance-type picker ──────────────────────────
+    showSessionModal(s) {
+      this.pendingSession = s;
+      this.showTypeModal  = true;
+      document.body.style.overflow = 'hidden';
+    },
+
+    closeTypeModal() {
+      this.showTypeModal  = false;
+      this.pendingSession = null;
+      document.body.style.overflow = '';
+    },
+
+    confirmQR() {
+      const s = this.pendingSession;
+      this.closeTypeModal();
+      this._openQRSession(s);
+    },
+
+    confirmManual() {
+      const s = this.pendingSession;
+      this.closeTypeModal();
+      if (s) {
+        window.location.href = `/attendance/manual/${s.session_id}/`;
+      }
+    },
+
+    // ── Open QR session (old openSession, now renamed) ───────────────
+    async _openQRSession(s) {
+      this.activeSession    = s;
+      this.token            = null;
+      this.countdown        = 30;
+      this.tokenExpired     = false;
+      this.liveStats        = null;
+      this._prevPresentCount = 0;
+      await this.$nextTick();
+      this._initQRInstances();
+      await this.refreshToken();
+      this._startCountdown();
+      await this.fetchLiveStats();
+      this._startStatsPoll();
+    },
+
+    // ── Public openSession now shows the modal ───────────────────────
+    openSession(s) {
+      this.showSessionModal(s);
+    },
+
+    closeSession() {
+      this.activeSession = null;
+      this.fullscreen    = false;
+      document.body.style.overflow = '';
+      this.stopTimer();
+      this._stopStatsPoll();
+      // Refresh session list to get updated counts
+      this.fetchSessions();
+    },
+
+    _initQRInstances() {
+      const normalEl = document.getElementById('qr-code-container');
+      const fsEl     = document.getElementById('qr-code-fullscreen');
+      if (normalEl) {
+        normalEl.innerHTML = '';
+        this._qrNormal = new QRCode(normalEl, { width: 218, height: 218, correctLevel: QRCode.CorrectLevel.M });
+      }
+      if (fsEl) {
+        fsEl.innerHTML = '';
+        this._qrFullscreen = new QRCode(fsEl, { width: 294, height: 294, correctLevel: QRCode.CorrectLevel.M });
+      }
+    },
+
+    async refreshToken() {
+      if (!this.activeSession) return;
+      this.refreshing   = true;
+      this.tokenExpired = false;
+      try {
+        const r = await fetch(`/api/attendance/qr/generate/${this.activeSession.session_id}/`, {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'X-CSRFToken': this._csrf() },
+        });
+        if (!r.ok) {
+          const err = await r.json().catch(() => ({}));
+          const code = err.code || '';
+          if (code === 'SESSION_NOT_STARTED') {
+            this._showTimingError('⏰ Session has not started yet. QR attendance opens at session start time.');
+          } else if (code === 'SESSION_ENDED') {
+            this._showTimingError('🔒 Session has ended. Attendance window is now closed.');
+            this.stopTimer(); this._stopStatsPoll();
+          } else if (code === 'FUTURE_SESSION') {
+            this._showTimingError('📅 This session is not scheduled for today.');
+          } else {
+            console.error('QR generate failed', r.status, err);
+          }
+          return;
+        }
+        this.timingError = null;
+        const data = await r.json();
+        this.token = data.token;
+        this._renderQR(data.token, data.scan_url);
+      } catch(e) { console.error(e); }
+      setTimeout(() => { this.refreshing = false; }, 350);
+    },
+
+    _showTimingError(msg) {
+      this.timingError = msg;
+      this.refreshing = false;
+    },
+
+    _renderQR(token, scanUrl) {
+      const url = scanUrl || (window.location.origin + '/attendance/scan/go/?token=' + encodeURIComponent(token));
+      if (this._qrNormal)    { this._qrNormal.clear();    this._qrNormal.makeCode(url); }
+      if (this._qrFullscreen){ this._qrFullscreen.clear(); this._qrFullscreen.makeCode(url); }
+    },
+
+    _startCountdown() {
+      this.stopTimer();
+      this.countdown = 30;
+      this._timer = setInterval(async () => {
+        this.countdown--;
+        if (this.countdown <= 0) {
+          this.tokenExpired = true;
+          this.countdown    = 30;
+          await this.refreshToken();
+        }
+      }, 1000);
+    },
+
+    stopTimer() {
+      if (this._timer) { clearInterval(this._timer); this._timer = null; }
+    },
+
+    // ── Live stats polling ──────────────────────────────────────────
+
+    async fetchLiveStats() {
+      if (!this.activeSession) return;
+      try {
+        const r = await fetch(
+          `/api/attendance/qr/live-stats/${this.activeSession.session_id}/`,
+          { credentials: 'same-origin' }
+        );
+        if (!r.ok) return;
+        const data = await r.json();
+
+        // Flash the last row if a new student just scanned
+        if (this.liveStats && data.present_count > this._prevPresentCount) {
+          this._prevPresentCount = data.present_count;
+        }
+
+        this.liveStats   = data;
+        this.lastUpdated = new Date().toLocaleTimeString(undefined, { hour:'2-digit', minute:'2-digit', second:'2-digit' });
+      } catch(e) { console.error('live stats error', e); }
+    },
+
+    _startStatsPoll() {
+      this._stopStatsPoll();
+      // Poll every 4 seconds
+      this._statsTimer = setInterval(() => this.fetchLiveStats(), 4000);
+    },
+
+    _stopStatsPoll() {
+      if (this._statsTimer) { clearInterval(this._statsTimer); this._statsTimer = null; }
+    },
+
+    // ── Fullscreen ──────────────────────────────────────────────────
+
+    enterFullscreen() {
+      this.fullscreen = true;
+      this.$nextTick(() => {
+        const fsEl = document.getElementById('qr-code-fullscreen');
+        if (fsEl && this.token) {
+          fsEl.innerHTML = '';
+          this._qrFullscreen = new QRCode(fsEl, { width: 294, height: 294, correctLevel: QRCode.CorrectLevel.M });
+          const url = window.location.origin + '/attendance/scan/go/?token=' + encodeURIComponent(this.token);
+          this._qrFullscreen.makeCode(url);
+        }
+      });
+    },
+
+    exitFullscreen() { this.fullscreen = false; },
+
+    _csrf() {
+      const m = document.cookie.match(/csrftoken=([^;]+)/);
+      return m ? m[1] : '';
+    },
+  };
+}
+</script>
+
+<style>
+/* Responsive: stack to single column on narrow screens */
+@media (max-width: 700px) {
+  [x-show="activeSession && !fullscreen"] > div {
+    grid-template-columns: 1fr !important;
+  }
+}
+/* Modal mobile: full-width card with bottom sheet feel on very small screens */
+@media (max-width: 480px) {
+  [aria-modal="true"] {
+    align-items: flex-end !important;
+    padding: 0 !important;
+  }
+  [aria-modal="true"] > div:last-child {
+    border-radius: 20px 20px 0 0 !important;
+    max-width: 100% !important;
+  }
+}
+</style>
+{% endblock %}

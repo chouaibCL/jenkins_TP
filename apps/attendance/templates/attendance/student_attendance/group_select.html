@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Select Group" %} — {{ section }}{% endblock %}
+{% block page_title %}{% trans "Student Attendance" %}{% endblock %}
+{% block nav_student_attendance %}active{% endblock %}
+
+{% block extra_head %}
+<style>
+  .breadcrumb-nav { display:flex; align-items:center; gap:.5rem; margin-bottom:1.5rem; flex-wrap:wrap; }
+  .breadcrumb-nav a { color:#6366f1; text-decoration:none; font-size:.85rem; font-weight:500; }
+  .breadcrumb-nav a:hover { text-decoration:underline; }
+  .breadcrumb-sep { color:#cbd5e1; font-size:.85rem; }
+  .breadcrumb-current { color:#94a3b8; font-size:.85rem; }
+
+  .group-grid {
+    display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(200px, 1fr));
+    gap:.75rem;
+    max-width:700px;
+  }
+  .group-card {
+    background:#fff;
+    border:1.5px solid var(--color-border, #e2e8f0);
+    border-radius:12px;
+    padding:1.25rem 1.5rem;
+    text-decoration:none; color:inherit;
+    display:flex; flex-direction:column; align-items:center; gap:.5rem;
+    transition:border-color .15s, box-shadow .15s, transform .1s;
+    text-align:center;
+  }
+  .group-card:hover {
+    border-color:#6366f1; box-shadow:0 4px 16px rgba(99,102,241,.12);
+    transform:translateY(-2px);
+  }
+  .group-card .group-icon {
+    width:2.5rem; height:2.5rem; border-radius:50%;
+    background:#eef2ff; display:flex; align-items:center; justify-content:center;
+  }
+  .group-card .group-icon svg { color:#6366f1; width:1.2rem; height:1.2rem; }
+  .group-card .group-label { font-weight:700; font-size:1rem; color:#1e293b; }
+  .group-card .group-meta  { font-size:.75rem; color:#94a3b8; }
+
+  .section-header {
+    background:#fff; border:1px solid var(--color-border,#e2e8f0);
+    border-radius:12px; padding:1rem 1.5rem; margin-bottom:1.5rem;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="max-width:900px;margin:0 auto;padding:1.5rem 1rem;">
+
+  <!-- Breadcrumb -->
+  <nav class="breadcrumb-nav" aria-label="breadcrumb">
+    <a href="{% url 'attendance:student_attendance' %}">{% trans "Student Attendance" %}</a>
+    <span class="breadcrumb-sep">›</span>
+    <a href="{% url 'attendance:student_attendance_sections' course_id=course.pk %}">{{ course.name }}</a>
+    <span class="breadcrumb-sep">›</span>
+    <span class="breadcrumb-current">{{ section.name }}</span>
+  </nav>
+
+  <!-- Section info -->
+  <div class="section-header">
+    <div style="font-size:.7rem;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.08em;margin-bottom:.25rem;">{% trans "Section" %}</div>
+    <div style="font-size:1.1rem;font-weight:700;color:#1e293b;">{{ section }}</div>
+  </div>
+
+  <h3 style="font-size:.8rem;font-weight:700;color:#94a3b8;letter-spacing:.08em;text-transform:uppercase;margin-bottom:.75rem;">
+    {% trans "Select a Group" %}
+  </h3>
+
+  {% if groups %}
+  <div class="group-grid">
+    {% for group in groups %}
+    <a href="{% url 'attendance:student_attendance_mark' course_id=course.pk section_id=section.pk group_id=group.pk %}"
+       class="group-card">
+      <div class="group-icon">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z"/>
+        </svg>
+      </div>
+      <div class="group-label">{% blocktrans with name=group.name %}Group {{ name }}{% endblocktrans %}</div>
+      <div class="group-meta">{% blocktrans with cap=group.capacity %}Cap. {{ cap }}{% endblocktrans %}</div>
+    </a>
+    {% endfor %}
+  </div>
+
+  {% else %}
+  <div style="text-align:center;padding:3rem;color:#94a3b8;background:#f8fafc;border-radius:12px;border:1px dashed #e2e8f0;">
+    <p>{% trans "No groups found for this section." %}</p>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}

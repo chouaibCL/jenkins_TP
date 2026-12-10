@@ -1,0 +1,33 @@
+/* theme/static_src/src/styles.css */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Custom component classes go here */
+@layer components {
+  .btn-primary {
+    @apply bg-blue-600 text-white px-4 py-2 rounded-lg
+           hover:bg-blue-700 transition-colors font-medium;
+  }
+
+  .card {
+    @apply bg-white rounded-2xl border border-slate-200
+           p-5 shadow-sm;
+  }
+
+  .badge-present {
+    @apply bg-emerald-100 text-emerald-800 text-xs font-semibold px-2.5 py-0.5 rounded-full;
+  }
+
+  .badge-absent {
+    @apply bg-red-100 text-red-800 text-xs font-semibold px-2.5 py-0.5 rounded-full;
+  }
+
+  .badge-late {
+    @apply bg-amber-100 text-amber-800 text-xs font-semibold px-2.5 py-0.5 rounded-full;
+  }
+}

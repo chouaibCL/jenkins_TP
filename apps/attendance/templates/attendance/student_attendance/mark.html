@@ -1,0 +1,313 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Mark Absences" %} — {{ group }}{% endblock %}
+{% block page_title %}{% trans "Student Attendance" %}{% endblock %}
+{% block nav_student_attendance %}active{% endblock %}
+
+{% block extra_head %}
+<style>
+  /* ── Layout ─────────────────────────────────────────────── */
+  .breadcrumb-nav { display:flex; align-items:center; gap:.5rem; margin-bottom:1.5rem; flex-wrap:wrap; }
+  .breadcrumb-nav a { color:#6366f1; text-decoration:none; font-size:.85rem; font-weight:500; }
+  .breadcrumb-nav a:hover { text-decoration:underline; }
+  .breadcrumb-sep { color:#cbd5e1; font-size:.85rem; }
+  .breadcrumb-current { color:#94a3b8; font-size:.85rem; }
+
+  .att-table-wrap {
+    background:#fff; border:1px solid var(--color-border,#e2e8f0);
+    border-radius:14px; overflow:hidden;
+  }
+  .att-table { width:100%; border-collapse:collapse; }
+  .att-table thead th {
+    background:#f8fafc;
+    padding:.75rem 1rem;
+    text-align:left;
+    font-size:.72rem;
+    font-weight:700;
+    color:#64748b;
+    text-transform:uppercase;
+    letter-spacing:.06em;
+    border-bottom:1px solid var(--color-border,#e2e8f0);
+  }
+  .att-table tbody tr { border-bottom:1px solid #f1f5f9; }
+  .att-table tbody tr:last-child { border-bottom:none; }
+  .att-table tbody tr:hover { background:#fafbff; }
+  .att-table td { padding:.8rem 1rem; vertical-align:middle; }
+
+  /* ── Student cell ───────────────────────────────────────── */
+  .student-name { font-weight:600; color:#1e293b; font-size:.9rem; }
+  .student-meta { font-size:.75rem; color:#94a3b8; margin-top:.1rem; }
+
+  /* ── Absence badge ──────────────────────────────────────── */
+  .ab-badge {
+    display:inline-flex; align-items:center; gap:.35rem;
+    padding:3px 10px; border-radius:99px;
+    font-size:.72rem; font-weight:700;
+    white-space:nowrap;
+  }
+  .ab-partial  { background:#fff7ed; color:#c2410c; border:1px solid #fed7aa; }
+  .ab-full     { background:#fef2f2; color:#dc2626; border:1px solid #fecaca; }
+  .ab-total-ok { background:#f0fdf4; color:#15803d; font-size:.8rem; font-weight:700; }
+  .ab-total-warn { background:#fff7ed; color:#92400e; font-size:.8rem; font-weight:700; }
+  .ab-total-danger { background:#fef2f2; color:#991b1b; font-size:.8rem; font-weight:700; }
+
+  /* ── Mark form ──────────────────────────────────────────── */
+  .mark-form { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; }
+  .radio-group { display:flex; gap:.4rem; }
+  .radio-option { position:relative; }
+  .radio-option input[type="radio"] { position:absolute; opacity:0; width:0; height:0; }
+  .radio-option label {
+    display:flex; align-items:center; justify-content:center;
+    padding:5px 12px; border-radius:8px; cursor:pointer;
+    font-size:.78rem; font-weight:600;
+    border:1.5px solid #e2e8f0; background:#f8fafc; color:#64748b;
+    transition:all .12s; user-select:none;
+    white-space:nowrap;
+  }
+  .radio-option input[type="radio"]:checked + label {
+    border-color:#f97316; background:#fff7ed; color:#c2410c;
+  }
+  .radio-option input[type="radio"][value="3"]:checked + label {
+    border-color:#ef4444; background:#fef2f2; color:#dc2626;
+  }
+  .radio-option label:hover { border-color:#a5b4fc; background:#f0f0ff; }
+
+  .date-input {
+    border:1.5px solid #e2e8f0; border-radius:8px;
+    padding:5px 10px; font-size:.8rem; color:#374151;
+    background:#fff; transition:border-color .12s;
+    max-width:140px;
+  }
+  .date-input:focus { outline:none; border-color:#6366f1; }
+
+  .btn-mark {
+    background:#6366f1; color:#fff; border:none; border-radius:8px;
+    padding:6px 14px; font-size:.78rem; font-weight:600; cursor:pointer;
+    transition:background .12s, transform .08s;
+    white-space:nowrap;
+  }
+  .btn-mark:hover { background:#4f46e5; transform:translateY(-1px); }
+  .btn-mark:active { transform:translateY(0); }
+
+  /* ── Absence history inline ─────────────────────────────── */
+  .history-list { display:flex; flex-wrap:wrap; gap:.35rem; margin-top:.5rem; }
+  .history-pill {
+    display:inline-flex; align-items:center; gap:.3rem;
+    padding:3px 8px; border-radius:8px;
+    font-size:.7rem; font-weight:600;
+  }
+  .hp-partial { background:#fff7ed; color:#c2410c; border:1px solid #fed7aa; }
+  .hp-full    { background:#fef2f2; color:#dc2626; border:1px solid #fecaca; }
+  .btn-del {
+    background:none; border:none; cursor:pointer;
+    color:currentColor; opacity:.5; padding:0; line-height:1;
+  }
+  .btn-del:hover { opacity:1; }
+
+  /* ── Summary bar ────────────────────────────────────────── */
+  .summary-bar {
+    background:#f8fafc; border-radius:12px; padding:1rem 1.5rem;
+    margin-bottom:1.25rem; display:flex; gap:2rem; flex-wrap:wrap;
+    border:1px solid #e2e8f0;
+  }
+  .summary-stat { display:flex; flex-direction:column; }
+  .summary-stat .val { font-size:1.3rem; font-weight:700; color:#1e293b; }
+  .summary-stat .lbl { font-size:.72rem; color:#94a3b8; text-transform:uppercase; letter-spacing:.06em; }
+
+  /* ── Empty ──────────────────────────────────────────────── */
+  .empty-row td { text-align:center; color:#94a3b8; padding:3rem; font-size:.9rem; }
+
+  @media (max-width:640px) {
+    .att-table thead { display:none; }
+    .att-table tr { display:block; padding:.75rem 1rem; border-bottom:1px solid #f1f5f9; }
+    .att-table td { display:block; padding:.2rem 0; }
+    .mark-form { flex-direction:column; align-items:flex-start; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="max-width:1100px;margin:0 auto;padding:1.5rem 1rem;">
+
+  <!-- Breadcrumb -->
+  <nav class="breadcrumb-nav" aria-label="breadcrumb">
+    <a href="{% url 'attendance:student_attendance' %}">{% trans "Student Attendance" %}</a>
+    <span class="breadcrumb-sep">›</span>
+    <a href="{% url 'attendance:student_attendance_sections' course_id=course.pk %}">{{ course.name }}</a>
+    <span class="breadcrumb-sep">›</span>
+    <a href="{% url 'attendance:student_attendance_groups' course_id=course.pk section_id=section.pk %}">{{ section.name }}</a>
+    <span class="breadcrumb-sep">›</span>
+    <span class="breadcrumb-current">{% blocktrans with name=group.name %}Group {{ name }}{% endblocktrans %}</span>
+  </nav>
+
+  <!-- Messages -->
+  {% if messages %}
+  {% for message in messages %}
+  <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show mb-3" role="alert">
+    {{ message }}
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+  </div>
+  {% endfor %}
+  {% endif %}
+
+  <!-- Summary bar -->
+  <div class="summary-bar">
+    <div class="summary-stat">
+      <span class="val">{{ student_rows|length }}</span>
+      <span class="lbl">{% trans "Students" %}</span>
+    </div>
+    <div class="summary-stat">
+      <span class="val">{{ course.name }}</span>
+      <span class="lbl">{% trans "Course" %}</span>
+    </div>
+    <div class="summary-stat">
+      <span class="val">{{ section.name }}</span>
+      <span class="lbl">{% trans "Section" %}</span>
+    </div>
+    <div class="summary-stat">
+      <span class="val">{{ group.name }}</span>
+      <span class="lbl">{% trans "Group" %}</span>
+    </div>
+    <div class="summary-stat">
+      <span class="val" id="today-display">{{ today }}</span>
+      <span class="lbl">{% trans "Today" %}</span>
+    </div>
+  </div>
+
+  <!-- Legend -->
+  <div style="display:flex;gap:.5rem;align-items:center;margin-bottom:1rem;flex-wrap:wrap;">
+    <span style="font-size:.75rem;color:#94a3b8;font-weight:600;">{% trans "Legend:" %}</span>
+    <span class="ab-badge ab-partial">2/3 {% trans "Partial" %}</span>
+    <span class="ab-badge ab-full">3/3 {% trans "Full" %}</span>
+    <span style="font-size:.75rem;color:#94a3b8;">{% trans "Total shown is the sum of absence weights." %}</span>
+  </div>
+
+  <!-- Student table -->
+  <div class="att-table-wrap">
+    <table class="att-table">
+      <thead>
+        <tr>
+          <th style="width:30%;">{% trans "Student" %}</th>
+          <th style="width:20%;">{% trans "Total Absence Weight" %}</th>
+          <th style="width:30%;">{% trans "History" %}</th>
+          <th style="width:20%;">{% trans "Mark Absence" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% if student_rows %}
+          {% for row in student_rows %}
+          <tr>
+            <!-- Student -->
+            <td>
+              <div class="student-name">{{ row.student.get_full_name }}</div>
+              {% if row.student.email %}
+                <div class="student-meta">{{ row.student.email }}</div>
+              {% endif %}
+            </td>
+
+            <!-- Total weight -->
+            <td>
+              {% if row.total == 0 %}
+                <span style="color:#94a3b8;font-size:.85rem;">—</span>
+              {% elif row.total < 6 %}
+                <span class="ab-badge ab-total-ok">{{ row.total }}/3</span>
+              {% elif row.total < 9 %}
+                <span class="ab-badge ab-total-warn">{{ row.total }}/3</span>
+              {% else %}
+                <span class="ab-badge ab-total-danger">{{ row.total }}/3 ⚠</span>
+              {% endif %}
+            </td>
+
+            <!-- History -->
+            <td>
+              {% if row.records %}
+              <div class="history-list">
+                {% for rec in row.records %}
+                <span class="history-pill {% if rec.absence_weight == 2 %}hp-partial{% else %}hp-full{% endif %}">
+                  {{ rec.date|date:"d/m" }}
+                  {{ rec.absence_weight }}/3
+                  <!-- Delete button -->
+                  <form method="post"
+                        action="{% url 'attendance:student_attendance_mark' course_id=course.pk section_id=section.pk group_id=group.pk %}"
+                        style="display:inline;"
+                        onsubmit="return confirm('{% trans "Delete this absence record?" %}');">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="delete">
+                    <input type="hidden" name="record_id" value="{{ rec.pk }}">
+                    <button type="submit" class="btn-del" title="{% trans 'Delete' %}">
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="width:.75rem;height:.75rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                  </form>
+                </span>
+                {% endfor %}
+              </div>
+              {% else %}
+              <span style="color:#94a3b8;font-size:.8rem;">{% trans "No absences" %}</span>
+              {% endif %}
+            </td>
+
+            <!-- Mark form -->
+            <td>
+              <form method="post"
+                    action="{% url 'attendance:student_attendance_mark' course_id=course.pk section_id=section.pk group_id=group.pk %}"
+                    class="mark-form">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="add">
+                <input type="hidden" name="student_id" value="{{ row.student.pk }}">
+
+                <!-- Weight selector -->
+                <div class="radio-group">
+                  <div class="radio-option">
+                    <input type="radio" name="absence_weight" id="w2_{{ row.student.pk }}" value="2" checked>
+                    <label for="w2_{{ row.student.pk }}">2/3</label>
+                  </div>
+                  <div class="radio-option">
+                    <input type="radio" name="absence_weight" id="w3_{{ row.student.pk }}" value="3">
+                    <label for="w3_{{ row.student.pk }}">3/3</label>
+                  </div>
+                </div>
+
+                <!-- Date -->
+                <input type="date"
+                       name="date"
+                       class="date-input"
+                       value="{{ today|date:'Y-m-d' }}"
+                       max="{{ today|date:'Y-m-d' }}">
+
+                <!-- Submit -->
+                <button type="submit" class="btn-mark">
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="width:.85rem;height:.85rem;display:inline;margin-right:3px;"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+                  {% trans "Mark" %}
+                </button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        {% else %}
+          <tr class="empty-row">
+            <td colspan="4">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:2rem;height:2rem;display:block;margin:0 auto .5rem;opacity:.3;">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"/>
+              </svg>
+              {% trans "No students found in this group who are enrolled in the course." %}
+            </td>
+          </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Back link -->
+  <div style="margin-top:1.25rem;">
+    <a href="{% url 'attendance:student_attendance_groups' course_id=course.pk section_id=section.pk %}"
+       style="color:#6366f1;text-decoration:none;font-size:.85rem;font-weight:500;display:inline-flex;align-items:center;gap:.35rem;">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="width:.9rem;height:.9rem;">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5"/>
+      </svg>
+      {% trans "Back to groups" %}
+    </a>
+  </div>
+
+</div>
+{% endblock %}

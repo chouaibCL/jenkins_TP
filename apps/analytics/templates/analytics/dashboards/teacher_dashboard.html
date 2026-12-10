@@ -1,0 +1,451 @@
+{# apps/analytics/templates/analytics/dashboards/teacher_dashboard.html #}
+{% extends 'base.html' %}
+{% load i18n %}
+
+{% block title %}{% trans "My Dashboard" %}{% endblock %}
+{% block page_title %}{% trans "My Dashboard" %}{% endblock %}
+{% block page_subtitle %}
+  <p class="text-xs text-muted mt-0.5">{% trans "Track your teaching activity and student attendance" %}</p>
+{% endblock %}
+
+{% block content %}
+<div x-data="teacherDashboard()" x-init="init()" x-cloak>
+
+  <!-- Loading State -->
+  <div x-show="loading" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 animate-pulse">
+    <div class="bg-white border border-border rounded-lg p-6">
+      <div class="h-4 bg-slate-100 rounded w-1/3 mb-4"></div>
+      <div class="h-8 bg-slate-100 rounded w-2/3 mb-2"></div>
+      <div class="h-3 bg-slate-100 rounded w-1/2"></div>
+    </div>
+    <div class="bg-white border border-border rounded-lg p-6">
+      <div class="h-4 bg-slate-100 rounded w-1/3 mb-4"></div>
+      <div class="h-8 bg-slate-100 rounded w-2/3 mb-2"></div>
+      <div class="h-3 bg-slate-100 rounded w-1/2"></div>
+    </div>
+    <div class="bg-white border border-border rounded-lg p-6">
+      <div class="h-4 bg-slate-100 rounded w-1/3 mb-4"></div>
+      <div class="h-8 bg-slate-100 rounded w-2/3 mb-2"></div>
+      <div class="h-3 bg-slate-100 rounded w-1/2"></div>
+    </div>
+    <div class="bg-white border border-border rounded-lg p-6">
+      <div class="h-4 bg-slate-100 rounded w-1/3 mb-4"></div>
+      <div class="h-8 bg-slate-100 rounded w-2/3 mb-2"></div>
+      <div class="h-3 bg-slate-100 rounded w-1/2"></div>
+    </div>
+  </div>
+
+  <!-- KPI Cards -->
+  <div x-show="!loading" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <!-- Sessions Today -->
+    <div class="bg-white border border-border rounded-lg p-4 hover:shadow-md transition-shadow">
+      <div class="flex items-center justify-between mb-2">
+        <p class="text-xs font-medium text-muted uppercase tracking-wide">{% trans "Sessions Today" %}</p>
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+        </svg>
+      </div>
+      <p class="text-2xl font-bold text-slate-800" x-text="stats.sessions_today ?? 0"></p>
+      <p class="text-xs text-muted mt-1">{% trans "session(s) scheduled today" %}</p>
+    </div>
+
+    <!-- Overall Attendance Rate -->
+    <div class="bg-white border border-border rounded-lg p-4 hover:shadow-md transition-shadow">
+      <div class="flex items-center justify-between mb-2">
+        <p class="text-xs font-medium text-muted uppercase tracking-wide">{% trans "Attendance Rate" %}</p>
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+      </div>
+      <p class="text-2xl font-bold mt-1"
+         :class="stats.attendance_rate >= 80 ? 'text-green-600' : stats.attendance_rate >= 60 ? 'text-amber-600' : 'text-red-600'"
+         x-text="stats.attendance_rate + '%'"></p>
+      <p class="text-xs text-muted mt-1">{% trans "Across all sessions taught" %}</p>
+      <div class="mt-2 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+        <div class="h-full rounded-full transition-all"
+             :class="stats.attendance_rate >= 80 ? 'bg-green-500' : stats.attendance_rate >= 60 ? 'bg-amber-500' : 'bg-red-500'"
+             :style="'width: ' + stats.attendance_rate + '%'"></div>
+      </div>
+    </div>
+
+    <!-- Total Courses -->
+    <div class="bg-white border border-border rounded-lg p-4 hover:shadow-md transition-shadow">
+      <div class="flex items-center justify-between mb-2">
+        <p class="text-xs font-medium text-muted uppercase tracking-wide">{% trans "Total Courses" %}</p>
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0118 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
+        </svg>
+      </div>
+      <p class="text-2xl font-bold text-slate-800 mt-1" x-text="stats.total_courses ?? 0"></p>
+      <p class="text-xs text-muted mt-1">{% trans "Courses you are teaching" %}</p>
+    </div>
+
+    <!-- Total Students -->
+    <div class="bg-white border border-border rounded-lg p-4 hover:shadow-md transition-shadow">
+      <div class="flex items-center justify-between mb-2">
+        <p class="text-xs font-medium text-muted uppercase tracking-wide">{% trans "Total Students" %}</p>
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-purple-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+        </svg>
+      </div>
+      <p class="text-2xl font-bold text-slate-800 mt-1" x-text="stats.total_students ?? 0"></p>
+      <p class="text-xs text-muted mt-1">{% trans "Students enrolled in your courses" %}</p>
+    </div>
+  </div>
+
+  <!-- Charts Row: Weekly Trend + Status Breakdown -->
+  <div x-show="!loading" class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+
+    <!-- Weekly Attendance Trend Chart - BAR CHART -->
+    <div class="stat-card lg:col-span-2 animate-in bg-white border border-border rounded-lg p-5">
+      <div class="flex justify-between mb-5">
+        <div>
+          <h3 class="font-heading font-bold text-slate-800">{% trans "This Week's Attendance Trend" %}</h3>
+          <p class="text-xs text-slate-400">{% trans "Daily student attendance rate across all your sessions" %}</p>
+        </div>
+        <div class="flex gap-2 text-xs">
+          <span class="flex items-center gap-1">
+            <span class="w-3 h-3 rounded-full" :class="attendanceRateClass"></span> {% trans "Attendance %" %}
+          </span>
+          <span class="flex items-center gap-1">
+            <span class="w-3 h-3 bg-slate-300 rounded"></span> {% trans "Target (75%)" %}
+          </span>
+        </div>
+      </div>
+      <div x-show="loadingChart" class="h-64 flex items-center justify-center">
+        <div class="animate-pulse text-slate-400">{% trans "Loading chart..." %}</div>
+      </div>
+      <div x-show="!loadingChart && chartError" class="h-64 flex items-center justify-center">
+        <p class="text-sm text-red-400">{% trans "Chart data unavailable" %}</p>
+      </div>
+      <!-- Canvas always in DOM so Chart.js can measure it; hidden via visibility until ready -->
+      <div class="relative h-64" :style="loadingChart || chartError ? 'visibility:hidden;position:absolute;pointer-events:none;width:100%' : ''">
+        <canvas id="teacherWeeklyTrendChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Status Breakdown PIE/DOUGHNUT Chart -->
+    <div class="stat-card flex flex-col items-center animate-in bg-white border border-border rounded-lg p-5">
+      <h3 class="font-heading font-bold text-slate-800 mb-2 self-start">{% trans "Status Breakdown" %}</h3>
+      <p class="text-xs text-slate-400 mb-3">{% trans "Overall student attendance summary" %}</p>
+      <div x-show="loadingChart" class="h-56 flex items-center justify-center">
+        <div class="animate-pulse text-slate-400">{% trans "Loading chart..." %}</div>
+      </div>
+      <!-- Canvas always in DOM; hidden via visibility until ready -->
+      <div class="relative h-56 w-full flex items-center justify-center"
+           :style="loadingChart ? 'visibility:hidden;position:absolute;pointer-events:none;width:100%' : ''">
+        <canvas id="teacherDoughnutChart" style="max-width:220px;max-height:220px;"></canvas>
+      </div>
+      <div class="flex flex-wrap justify-center gap-4 mt-5 text-xs">
+        <div class="flex items-center gap-1.5">
+          <span class="w-3 h-3 rounded-full bg-emerald-500"></span> {% trans "Present" %}
+          <span class="font-semibold" x-text="statusCounts.present"></span>
+          <span class="text-muted">(<span x-text="statusCounts.presentPercent"></span>%)</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="w-3 h-3 rounded-full bg-red-500"></span> {% trans "Absent" %}
+          <span class="font-semibold" x-text="statusCounts.absent"></span>
+          <span class="text-muted">(<span x-text="statusCounts.absentPercent"></span>%)</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Course Attendance Overview -->
+  <div x-show="!loading" class="mt-6">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-sm font-semibold text-slate-800">{% trans "Course Attendance Overview" %}</h2>
+      <span class="text-xs text-muted">{{ "Overall course performance" }}</span>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <template x-for="course in courses" :key="course.id">
+        <div class="bg-white border rounded-lg p-4 transition-all hover:shadow-md"
+             :class="course.attendance_rate >= 75 ? 'border-green-200' : course.attendance_rate >= 50 ? 'border-amber-200' : 'border-red-200'">
+          
+          <!-- Course Header -->
+          <div class="flex items-start justify-between mb-3">
+            <div class="min-w-0 flex-1">
+              <p class="text-sm font-semibold text-slate-800 truncate" x-text="course.name"></p>
+              <p class="text-xs text-muted mt-0.5">
+                {% trans "Code:" %} <span x-text="course.code || '—'"></span>
+              </p>
+            </div>
+            <!-- Attendance rate badge -->
+            <span class="px-2 py-1 rounded text-xs font-semibold whitespace-nowrap ml-2"
+                   :class="course.attendance_rate >= 75 ? 'bg-green-100 text-green-700' : course.attendance_rate >= 50 ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'"
+                   x-text="course.attendance_rate + '%'">
+            </span>
+          </div>
+
+          <!-- Attendance Stats -->
+          <div class="grid grid-cols-2 gap-3 mb-3">
+            <div>
+              <p class="text-xs text-muted">{% trans "Attendance" %}</p>
+              <p class="text-lg font-bold text-slate-800">
+                <span x-text="course.attended_sessions"></span>
+                <span class="text-sm font-normal text-muted">/<span x-text="course.total_sessions"></span></span>
+              </p>
+            </div>
+            <div>
+              <p class="text-xs text-muted">{% trans "Students" %}</p>
+              <p class="text-lg font-bold text-slate-800" x-text="course.total_students"></p>
+            </div>
+          </div>
+
+          <!-- Progress Bar -->
+          <div class="mb-2">
+            <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full rounded-full transition-all"
+                   :class="course.attendance_rate >= 75 ? 'bg-green-500' : course.attendance_rate >= 50 ? 'bg-amber-500' : 'bg-red-500'"
+                   :style="'width: ' + course.attendance_rate + '%'"></div>
+            </div>
+          </div>
+
+          <!-- Additional Stats -->
+          <div class="flex justify-between text-xs text-muted mt-2 pt-2 border-t border-border">
+            <span>✓ {% trans "Present:" %} <span class="font-semibold text-green-600" x-text="course.present_count"></span></span>
+            <span>✗ {% trans "Absent:" %} <span class="font-semibold text-red-600" x-text="course.absent_count"></span></span>
+          </div>
+
+          <!-- Warning for low attendance -->
+          <div x-show="course.attendance_rate < 75" class="mt-3 p-2 rounded text-xs"
+               :class="course.attendance_rate >= 50 ? 'bg-amber-50 text-amber-700' : 'bg-red-50 text-red-700'">
+            ⚠️ <span x-text="course.attendance_rate < 50 ? 'Critical: More than 50% of students are absent' : 'Warning: Attendance below 75% threshold'"></span>
+          </div>
+
+        </div>
+      </template>
+    </div>
+
+    <!-- Empty state when no courses -->
+    <div x-show="courses.length === 0" class="bg-white border border-border rounded-lg py-12 text-center">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-12 h-12 mx-auto text-muted mb-3">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0118 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
+      </svg>
+      <p class="text-sm font-medium text-slate-600">{% trans "No courses assigned to you yet." %}</p>
+      <p class="text-xs text-muted mt-1">{% trans "Courses will appear here once you are assigned to teach them." %}</p>
+    </div>
+  </div>
+
+</div>
+
+<style>
+  [x-cloak] { display: none !important; }
+</style>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+const CSRF = document.querySelector('meta[name=csrf-token]')?.content || '';
+
+function teacherDashboard() {
+  return {
+    loading: true,
+    loadingChart: true,
+    courses: [],
+    stats: {
+      sessions_today:  {{ today_count|default:0 }},
+      attendance_rate: {{ attendance_rate|default:0 }},
+      total_courses:   0,
+      total_students:  {{ total_students|default:0 }},
+    },
+    statusCounts: {
+      present: 0, absent: 0,
+      presentPercent: 0, absentPercent: 0,
+    },
+    weeklyTrendData: null,
+    weeklyChart: null,
+    doughnutChart: null,
+    chartError: false,
+
+    get attendanceRateClass() {
+      if (this.stats.attendance_rate >= 80) return 'bg-green-500';
+      if (this.stats.attendance_rate >= 60) return 'bg-amber-500';
+      return 'bg-red-500';
+    },
+
+    async init() {
+      // Cards show server-rendered data instantly; charts load async
+      this.loading = false;
+      await this.fetchAllData();
+      // Auto-refresh every 30 seconds so session attendance stats stay current
+      this._pollTimer = setInterval(() => {
+        const tid = this.getTeacherId();
+        fetch(`/api/attendance/teacher/${tid}/stats/`, {
+          credentials: 'same-origin',
+          headers: { 'X-CSRFToken': CSRF, 'Accept': 'application/json' },
+        }).then(r => r.ok ? r.json() : null).then(data => {
+          if (data) {
+            this.stats.sessions_today   = data.sessions_today   ?? this.stats.sessions_today;
+            this.stats.present_today    = data.present_today    ?? this.stats.present_today;
+            this.stats.absent_today     = data.absent_today     ?? this.stats.absent_today;
+            this.stats.attendance_rate  = data.attendance_rate  ?? this.stats.attendance_rate;
+          }
+        }).catch(() => {});
+      }, 30000);
+    },
+
+    getTeacherId() {
+      return {{ user.id }};
+    },
+
+    async apiFetch(url) {
+      const res = await fetch(url, {
+        credentials: 'same-origin',
+        headers: { 'X-CSRFToken': CSRF, 'Accept': 'application/json' },
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status} at ${url}`);
+      return res.json();
+    },
+
+    async fetchAllData() {
+      this.loadingChart = true;
+      this.chartError = false;
+      try {
+        const tid = this.getTeacherId();
+        const [statsData, trendData, coursesData] = await Promise.all([
+          this.apiFetch(`/api/attendance/teacher/${tid}/stats/`),
+          this.apiFetch(`/api/attendance/teacher/${tid}/weekly-trend/`),
+          this.apiFetch(`/api/attendance/teacher/${tid}/courses/`),
+        ]);
+
+        this.stats = {
+          sessions_today:  statsData.sessions_today  ?? this.stats.sessions_today,
+          attendance_rate: statsData.attendance_rate ?? this.stats.attendance_rate,
+          total_courses:   statsData.total_courses   ?? 0,
+          total_students:  statsData.total_students  ?? this.stats.total_students,
+        };
+
+        this.weeklyTrendData = trendData;
+        const sc = trendData.status_counts || {};
+        const p = sc.present || 0, a = sc.absent || 0;
+        const tot = p + a;
+        this.statusCounts = {
+          present: p, absent: a,
+          presentPercent: tot > 0 ? Math.round((p / tot) * 100) : 0,
+          absentPercent:  tot > 0 ? Math.round((a / tot) * 100) : 0,
+        };
+
+        this.courses = Array.isArray(coursesData) ? coursesData : [];
+
+      } catch(e) {
+        console.error('Dashboard fetch error:', e);
+        this.chartError = true;
+      } finally {
+        this.loadingChart = false;
+        // TASK 1 FIX: double rAF ensures x-show elements are in the DOM and
+        // painted before Chart.js measures the canvas — $nextTick fires too early.
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          this.renderWeeklyTrendChart();
+          this.renderDoughnutChart();
+        }));
+      }
+    },
+
+    renderWeeklyTrendChart() {
+      const canvas = document.getElementById('teacherWeeklyTrendChart');
+      if (!canvas) return;
+      if (this.weeklyChart) { this.weeklyChart.destroy(); this.weeklyChart = null; }
+
+      const days       = this.weeklyTrendData?.days       || ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+      const attendance = this.weeklyTrendData?.attendance || [0,0,0,0,0,0,0];
+      const target     = this.weeklyTrendData?.target     || Array(7).fill(75);
+
+      this.weeklyChart = new Chart(canvas.getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: days,
+          datasets: [
+            {
+              label: '{% trans "Attendance" %}',
+              data: attendance,
+              backgroundColor: attendance.map(r => r >= 75 ? '#10b981' : r >= 50 ? '#f59e0b' : (r > 0 ? '#ef4444' : '#e2e8f0')),
+              borderRadius: 6,
+              borderWidth: 0,
+              barPercentage: 0.65,
+              categoryPercentage: 0.8,
+            },
+            {
+              label: '{% trans "Target" %}',
+              data: target,
+              type: 'line',
+              borderColor: '#94a3b8',
+              borderWidth: 2,
+              borderDash: [5, 5],
+              fill: false,
+              pointRadius: 0,
+              tension: 0,
+            }
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#0f172a',
+              callbacks: { label: c => `${c.dataset.label}: ${c.raw}%` }
+            }
+          },
+          scales: {
+            y: {
+              min: 0, max: 100,
+              grid: { color: '#e2e8f0' },
+              ticks: { callback: v => v + '%', font: { size: 10 }, stepSize: 25 },
+            },
+            x: {
+              grid: { display: false },
+              ticks: { font: { size: 11, weight: '500' } },
+            }
+          }
+        }
+      });
+    },
+
+    renderDoughnutChart() {
+      const canvas = document.getElementById('teacherDoughnutChart');
+      if (!canvas) return;
+      if (this.doughnutChart) { this.doughnutChart.destroy(); this.doughnutChart = null; }
+
+      const { present, absent } = this.statusCounts;
+      const hasData = (present + absent) > 0;
+
+      this.doughnutChart = new Chart(canvas.getContext('2d'), {
+        type: 'doughnut',
+        data: {
+          labels: hasData
+            ? ['{% trans "Present" %}', '{% trans "Absent" %}']
+            : ['{% trans "No data yet" %}'],
+          datasets: [{
+            data: hasData ? [present, absent] : [1],
+            backgroundColor: hasData ? ['#10b981', '#ef4444'] : ['#e2e8f0'],
+            borderWidth: 0,
+            hoverOffset: hasData ? 8 : 0,
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '62%',
+          plugins: {
+            legend: { display: true, position: 'bottom', labels: { font: { size: 10 }, usePointStyle: true, pointStyle: 'circle' } },
+            tooltip: {
+              callbacks: {
+                label: c => {
+                  if (!hasData) return '{% trans "No attendance recorded this week" %}';
+                  const t = c.dataset.data.reduce((a,b)=>a+b,0);
+                  return `${c.label}: ${c.raw} (${Math.round((c.raw/t)*100)}%)`;
+                }
+              }
+            }
+          }
+        }
+      });
+    },
+  };
+}
+</script>
+{% endblock %}

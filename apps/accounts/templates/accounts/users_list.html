@@ -1,0 +1,684 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Users" %}{% endblock %}
+{% block page_title %}{% trans "Users" %}{% endblock %}
+{% block page_subtitle %}
+  <p class="text-xs text-muted mt-0.5">{% trans "Manage faculty and staff accounts" %}</p>
+{% endblock %}
+
+
+{% block extra_head %}
+<style>
+  /* ── Toolbar ── */
+  .toolbar-wrap {
+    display: flex; flex-wrap: wrap; align-items: center; gap: .625rem; margin-bottom: 1rem;
+  }
+  .toolbar-search {
+    position: relative; flex: 1; min-width: 180px; max-width: 22rem;
+  }
+  .toolbar-search svg {
+    position: absolute; left: .65rem; top: 50%; transform: translateY(-50%);
+    width: 1rem; height: 1rem; color: var(--color-muted); pointer-events: none;
+  }
+  html[dir="rtl"] .toolbar-search svg { left: auto; right: .65rem; }
+  .toolbar-search input { width: 100%; padding: .45rem .75rem .45rem 2.25rem; }
+  html[dir="rtl"] .toolbar-search input { padding: .45rem 2.25rem .45rem .75rem; }
+  .toolbar-select { min-width: 130px; }
+  .toolbar-end { margin-inline-start: auto; display: flex; align-items: center; gap: .5rem; flex-shrink: 0; }
+
+  /* ── Table ── */
+  .users-table-wrap { background:#fff; border:1px solid var(--color-border); border-radius:.5rem; overflow:hidden; }
+
+  /* Desktop header/rows – 7-column grid */
+  .users-header,
+  .user-row {
+    display: grid;
+    grid-template-columns: 2.5rem 2fr 1.5fr 1fr 1fr 1fr 5rem;
+    align-items: center;
+    gap: .75rem;
+    padding: .7rem 1.25rem;
+  }
+  .users-header {
+    border-bottom: 1px solid var(--color-border);
+    background: #f8fafc;
+    font-size: .7rem; font-weight: 600; text-transform: uppercase;
+    letter-spacing: .06em; color: var(--color-muted);
+  }
+  .user-row { border-bottom: 1px solid var(--color-border); transition: background .1s; }
+  .user-row:last-child { border-bottom: none; }
+  .user-row:hover { background: #f8fafc; }
+  .actions-cell { display: flex; align-items: center; gap: .375rem; }
+
+  /* ── Pagination ── */
+  .pag-wrap {
+    display: flex; flex-wrap: wrap; align-items: center;
+    justify-content: space-between; gap: .5rem; margin-top: 1rem;
+  }
+  .pag-info { font-size: .75rem; color: var(--color-muted); white-space: nowrap; }
+  .pag-btns { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; }
+  .pag-btn {
+    min-width: 2rem; height: 2rem; padding: 0 .5rem;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: .75rem; font-weight: 500;
+    border: 1px solid var(--color-border); border-radius: .375rem;
+    background: #fff; color: #475569; cursor: pointer;
+    transition: all .12s; white-space: nowrap;
+  }
+  .pag-btn:hover:not(:disabled) { background: #f1f5f9; }
+  .pag-btn.active { background: #eef2ff; border-color: #6366f1; color: #4338ca; font-weight: 600; }
+  .pag-btn:disabled { opacity: .4; cursor: not-allowed; }
+  .pag-ellipsis {
+    min-width: 2rem; height: 2rem; display: inline-flex;
+    align-items: center; justify-content: center;
+    font-size: .8rem; color: var(--color-muted); pointer-events: none;
+  }
+
+  /* ── Mobile ── */
+  @media (max-width: 700px) {
+    .users-header { display: none !important; }
+    .user-row {
+      display: flex !important; flex-direction: column !important;
+      align-items: flex-start !important;
+      gap: .35rem !important; padding: .85rem 1rem !important;
+    }
+    .user-row .actions-cell { margin-top: .2rem; }
+    .toolbar-wrap { flex-direction: column; }
+    .toolbar-wrap > * { width: 100% !important; max-width: 100% !important; min-width: 0 !important; }
+    .toolbar-end { margin-inline-start: 0; width: 100%; justify-content: space-between; }
+    .pag-wrap { justify-content: center; }
+    .pag-info { width: 100%; text-align: center; }
+    .pag-btns { justify-content: center; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div x-data="usersPage()" x-init="init()" x-cloak>
+
+  <!-- ══════════════════════════════════════════
+       VIEW 1: User Table
+  ══════════════════════════════════════════ -->
+  <div x-show="currentView === 'list'">
+
+    <!-- Toolbar -->
+    <div class="toolbar-wrap">
+      <!-- Search -->
+      <div class="toolbar-search">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+          <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z" clip-rule="evenodd" />
+        </svg>
+        <input type="text" x-model="search" @input.debounce.300ms="fetchUsers(); currentPage=1;"
+               placeholder="{% trans 'Search by name, email, ID…' %}"
+               class="text-sm border border-border rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500">
+      </div>
+
+      <!-- Role filter -->
+      <select x-model="roleFilter" @change="fetchUsers(); currentPage=1;"
+              class="toolbar-select px-3 py-2 text-sm border border-border rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500">
+        <option value="">{% trans "All Roles" %}</option>
+        <option value="TEACHER">{% trans "Teacher" %}</option>
+        <option value="DEPT_HEAD">{% trans "Dept. Head" %}</option>
+        <option value="ADMIN">{% trans "Admin" %}</option>
+        <option value="EMPLOYEE">{% trans "Employee" %}</option>
+      </select>
+
+      <!-- Department filter -->
+      <select x-model="deptFilter" @change="fetchUsers(); currentPage=1;"
+              class="toolbar-select px-3 py-2 text-sm border border-border rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500">
+        <option value="">{% trans "All Departments" %}</option>
+        {% for dept in departments %}
+        <option value="{{ dept.id }}">{{ dept.name }}</option>
+        {% endfor %}
+      </select>
+
+      <div class="toolbar-end">
+        <span class="text-xs text-muted" x-text="totalCount + ' {% trans "user(s)" %}'"></span>
+        <button @click="openCreate()"
+                class="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-white rounded-lg transition-colors"
+                style="background:#4f46e5;"
+                @mouseover="$el.style.background='#4338ca'"
+                @mouseout="$el.style.background='#4f46e5'">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4">
+            <path d="M10.75 4.75a.75.75 0 00-1.5 0v4.5h-4.5a.75.75 0 000 1.5h4.5v4.5a.75.75 0 001.5 0v-4.5h4.5a.75.75 0 000-1.5h-4.5v-4.5z" />
+          </svg>
+          {% trans "Add User" %}
+        </button>
+      </div>
+    </div>
+
+    <!-- Table -->
+    <div class="users-table-wrap">
+
+      <!-- Header (desktop only) -->
+      <div class="users-header">
+        <span></span>
+        <span>{% trans "Name" %}</span>
+        <span>{% trans "Email" %}</span>
+        <span>{% trans "Role" %}</span>
+        <span>{% trans "Department" %}</span>
+        <span>{% trans "Status" %}</span>
+        <span></span>
+      </div>
+
+      <!-- Loading skeleton -->
+      <div x-show="loading" class="animate-pulse">
+        <template x-for="i in 8" :key="i">
+          <div class="user-row">
+            <div class="w-8 h-8 rounded-full bg-slate-100"></div>
+            <div class="space-y-1.5">
+              <div class="h-3.5 bg-slate-100 rounded w-3/4"></div>
+              <div class="h-2.5 bg-slate-100 rounded w-1/2"></div>
+            </div>
+            <div class="h-3.5 bg-slate-100 rounded w-4/5"></div>
+            <div class="h-5 bg-slate-100 rounded w-16"></div>
+            <div class="h-3.5 bg-slate-100 rounded w-2/3"></div>
+            <div class="h-5 bg-slate-100 rounded w-12"></div>
+            <div class="flex gap-1.5">
+              <div class="h-7 w-7 bg-slate-100 rounded"></div>
+              <div class="h-7 w-7 bg-slate-100 rounded"></div>
+            </div>
+          </div>
+        </template>
+      </div>
+
+      <!-- Empty state -->
+      <div x-show="!loading && users.length === 0" class="py-14 text-center">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1" stroke="currentColor" class="w-10 h-10 mx-auto text-muted mb-3">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" />
+        </svg>
+        <p class="text-sm font-medium text-slate-600">{% trans "No users found" %}</p>
+        <p class="text-xs text-muted mt-1">{% trans "Adjust search or filters" %}</p>
+      </div>
+
+      <!-- User rows -->
+      <template x-for="user in users" :key="user.id">
+        <div class="user-row">
+
+          <!-- Avatar -->
+          <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold text-white flex-shrink-0"
+               :style="'background:' + user.avatar_color">
+            <span x-text="user.initials"></span>
+          </div>
+
+          <!-- Name + ID -->
+          <div>
+            <p class="text-sm font-medium text-slate-800" x-text="user.full_name"></p>
+            <p class="text-xs text-muted font-mono" x-text="user.employee_id"></p>
+          </div>
+
+          <!-- Email -->
+          <div class="min-w-0">
+            <p class="text-sm text-slate-600 truncate" x-text="user.email"></p>
+          </div>
+
+          <!-- Role badge -->
+          <div>
+            <span class="px-2 py-0.5 rounded text-xs font-medium"
+                  :class="{
+                    'bg-indigo-50 text-indigo-600': user.role === 'TEACHER',
+                    'bg-red-50 text-red-600': user.role === 'DEPT_HEAD',
+                    'bg-slate-100 text-muted': user.role === 'ADMIN',
+                    'bg-amber-50 text-amber-700': user.role === 'EMPLOYEE'
+                  }"
+                  x-text="user.role_display">
+            </span>
+          </div>
+
+          <!-- Department -->
+          <div>
+            <p class="text-sm text-muted truncate" x-text="user.department || '—'"></p>
+          </div>
+
+          <!-- Active status -->
+          <div>
+            <span class="px-2 py-0.5 rounded text-xs font-medium"
+                  :class="user.is_active ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-muted'"
+                  x-text="user.is_active ? I18N.active : I18N.inactive">
+            </span>
+          </div>
+
+          <!-- Actions -->
+          <div class="actions-cell">
+            <button @click="openEdit(user)"
+                    :title="'{% trans "Edit" %}'"
+                    class="p-1.5 rounded text-muted hover:text-indigo-600 hover:bg-indigo-50 transition-colors">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4">
+                <path d="M5.433 13.917l1.262-3.155A4 4 0 017.58 9.42l6.92-6.918a2.121 2.121 0 013 3l-6.92 6.918c-.383.383-.84.685-1.343.886l-3.154 1.262a.5.5 0 01-.65-.65z" />
+                <path d="M3.5 5.75c0-.69.56-1.25 1.25-1.25H10A.75.75 0 0010 3H4.75A2.75 2.75 0 002 5.75v9.5A2.75 2.75 0 004.75 18h9.5A2.75 2.75 0 0017 15.25V10a.75.75 0 00-1.5 0v5.25c0 .69-.56 1.25-1.25 1.25h-9.5c-.69 0-1.25-.56-1.25-1.25v-9.5z" />
+              </svg>
+            </button>
+            <button @click="confirmDelete(user)"
+                    :title="'{% trans "Delete" %}'"
+                    class="p-1.5 rounded text-muted hover:text-danger hover:bg-red-50 transition-colors">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4">
+                <path fill-rule="evenodd" d="M8.75 1A2.75 2.75 0 006 3.75v.443c-.795.077-1.584.176-2.365.298a.75.75 0 10.23 1.482l.149-.022.841 10.518A2.75 2.75 0 007.596 19h4.807a2.75 2.75 0 002.742-2.53l.841-10.52.149.023a.75.75 0 00.23-1.482A41.03 41.03 0 0014 4.193V3.75A2.75 2.75 0 0011.25 1h-2.5zM10 4c.84 0 1.673.025 2.5.075V3.75c0-.69-.56-1.25-1.25-1.25h-2.5c-.69 0-1.25.56-1.25 1.25v.325C8.327 4.025 9.16 4 10 4zM8.58 7.72a.75.75 0 00-1.5.06l.3 7.5a.75.75 0 101.5-.06l-.3-7.5zm4.34.06a.75.75 0 10-1.5-.06l-.3 7.5a.75.75 0 101.5.06l.3-7.5z" clip-rule="evenodd" />
+              </svg>
+            </button>
+          </div>
+
+        </div>
+      </template>
+
+    </div>
+
+    <!-- Pagination (smart windowed) -->
+    <div x-show="totalPages > 1" class="pag-wrap">
+      <p class="pag-info">
+        {% trans "Showing" %} <span x-text="(currentPage - 1) * pageSize + 1"></span>–<span x-text="Math.min(currentPage * pageSize, totalCount)"></span> {% trans "of" %} <span x-text="totalCount"></span>
+      </p>
+      <div class="pag-btns">
+        <!-- Prev -->
+        <button @click="goToPage(currentPage - 1)" :disabled="currentPage <= 1" class="pag-btn">
+          ‹ {% trans "Prev" %}
+        </button>
+
+        <!-- Windowed page numbers with ellipsis -->
+        <template x-for="item in pageWindow" :key="item.key">
+          <template x-if="item.type === 'page'">
+            <button @click="goToPage(item.page)" class="pag-btn" :class="item.page === currentPage ? 'active' : ''" x-text="item.page"></button>
+          </template>
+          <template x-if="item.type === 'ellipsis'">
+            <span class="pag-ellipsis">…</span>
+          </template>
+        </template>
+
+        <!-- Next -->
+        <button @click="goToPage(currentPage + 1)" :disabled="currentPage >= totalPages" class="pag-btn">
+          {% trans "Next" %} ›
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       VIEW 2: Create / Edit Form
+  ══════════════════════════════════════════ -->
+  <div x-show="currentView === 'form'">
+
+    <!-- Back nav -->
+    <div class="flex items-center gap-3 mb-5">
+      <button @click="currentView = 'list'"
+              class="flex items-center gap-1.5 text-sm text-muted hover:text-slate-700 transition-colors">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4 icon-dir">
+          <path fill-rule="evenodd" d="M17 10a.75.75 0 01-.75.75H5.612l4.158 3.96a.75.75 0 11-1.04 1.08l-5.5-5.25a.75.75 0 010-1.08l5.5-5.25a.75.75 0 111.04 1.08L5.612 9.25H16.25A.75.75 0 0117 10z" clip-rule="evenodd" />
+        </svg>
+        {% trans "Back to Users" %}
+      </button>
+      <span class="text-xs text-muted" x-text="editingUser ? '{% trans "Edit User" %}' : '{% trans "New User" %}'"></span>
+    </div>
+
+    <!-- Form card -->
+    <div class="bg-white border border-border rounded-lg max-w-2xl">
+      <div class="px-6 py-4 border-b border-border">
+        <h2 class="text-sm font-semibold text-slate-800"
+            x-text="editingUser ? '{% trans "Edit" %}: ' + editingUser.full_name : '{% trans "New User" %}'"></h2>
+      </div>
+
+      <div class="px-6 py-5 space-y-5">
+
+        <!-- Name row -->
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1.5">{% trans "First Name" %} <span class="text-danger">*</span></label>
+            <input type="text" x-model="form.first_name"
+                   class="w-full px-3 py-2 text-sm border rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                   :class="formErrors.first_name ? 'border-danger' : 'border-border'">
+            <p x-show="formErrors.first_name" class="text-xs text-danger mt-1" x-text="formErrors.first_name"></p>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1.5">{% trans "Last Name" %} <span class="text-danger">*</span></label>
+            <input type="text" x-model="form.last_name"
+                   class="w-full px-3 py-2 text-sm border rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                   :class="formErrors.last_name ? 'border-danger' : 'border-border'">
+            <p x-show="formErrors.last_name" class="text-xs text-danger mt-1" x-text="formErrors.last_name"></p>
+          </div>
+        </div>
+
+        <!-- Email -->
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1.5">{% trans "Email" %} <span class="text-danger">*</span></label>
+          <input type="email" x-model="form.email"
+                 class="w-full px-3 py-2 text-sm border rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                 :class="formErrors.email ? 'border-danger' : 'border-border'">
+          <p x-show="formErrors.email" class="text-xs text-danger mt-1" x-text="formErrors.email"></p>
+        </div>
+
+        <!-- Role & Department -->
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1.5">{% trans "Role" %} <span class="text-danger">*</span></label>
+            <select x-model="form.role"
+                    class="w-full px-3 py-2 text-sm border rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    :class="formErrors.role ? 'border-danger' : 'border-border'">
+              <option value="">{% trans "Select role…" %}</option>
+              <option value="TEACHER">{% trans "Teacher" %}</option>
+                    <option value="DEPT_HEAD">{% trans "Dept. Head" %}</option>
+              <option value="ADMIN">{% trans "Admin" %}</option>
+              <option value="EMPLOYEE">{% trans "Employee" %}</option>
+            </select>
+            <p x-show="formErrors.role" class="text-xs text-danger mt-1" x-text="formErrors.role"></p>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1.5">{% trans "Department" %}</label>
+            <select x-model="form.department_id"
+                    class="w-full px-3 py-2 text-sm border border-border rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500">
+              <option value="">{% trans "Select department…" %}</option>
+              {% for dept in departments %}
+              <option value="{{ dept.id }}">{{ dept.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <!-- Employee ID -->
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1.5">{% trans "Employee ID" %}</label>
+          <input type="text" x-model="form.employee_id"
+                 class="w-full px-3 py-2 text-sm border border-border rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono">
+        </div>
+
+        <!-- Employee-specific fields (only shown when role = EMPLOYEE) -->
+        <template x-if="form.role === 'EMPLOYEE'">
+          <div class="space-y-3 bg-amber-50 border border-amber-200 rounded-lg p-4">
+            <p class="text-xs font-semibold text-amber-800">{% trans "Employee Profile" %}</p>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1.5">{% trans "Job Title / Poste" %}</label>
+              <input type="text" x-model="form.extra_profile_data.job_title"
+                     class="w-full px-3 py-2 text-sm border border-border rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500">
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1.5">{% trans "Monthly Salary (DA)" %}</label>
+              <input type="number" min="0" step="0.01" x-model="form.extra_profile_data.monthly_salary"
+                     class="w-full px-3 py-2 text-sm border border-border rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500">
+            </div>
+
+            <div class="flex items-center gap-3">
+              <button type="button"
+                      @click="form.extra_profile_data.is_guard = !form.extra_profile_data.is_guard"
+                      class="relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none"
+                      :class="form.extra_profile_data.is_guard ? 'bg-amber-500' : 'bg-slate-200'">
+                <span class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"
+                      :class="form.extra_profile_data.is_guard ? 'translate-x-4' : 'translate-x-0'"></span>
+              </button>
+              <label class="text-sm text-slate-700">{% trans "Is Guard (shift-based hours)" %}</label>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1.5">{% trans "Fingerprint Device ID" %}</label>
+              <input type="text" x-model="form.extra_profile_data.fingerprint_id"
+                     placeholder="{% trans "e.g. 00042 — leave blank if unknown" %}"
+                     class="w-full px-3 py-2 text-sm border border-border rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono">
+            </div>
+          </div>
+        </template>
+
+        <!-- Password (only for create) -->
+        <div x-show="!editingUser">
+          <label class="block text-xs font-medium text-slate-700 mb-1.5">{% trans "Password" %} <span class="text-danger">*</span></label>
+          <input type="password" x-model="form.password"
+                 class="w-full px-3 py-2 text-sm border rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                 :class="formErrors.password ? 'border-danger' : 'border-border'">
+          <p x-show="formErrors.password" class="text-xs text-danger mt-1" x-text="formErrors.password"></p>
+        </div>
+
+        <!-- Active toggle -->
+        <div class="flex items-center gap-3">
+          <button type="button"
+                  @click="form.is_active = !form.is_active"
+                  class="relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none"
+                  :class="form.is_active ? 'bg-indigo-600' : 'bg-slate-200'">
+            <span class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"
+                  :class="form.is_active ? 'translate-x-4' : 'translate-x-0'"></span>
+          </button>
+          <label class="text-sm text-slate-700">{% trans "Active account" %}</label>
+        </div>
+
+        <!-- Submit error -->
+        <div x-show="submitError" class="px-4 py-3 bg-red-50 border border-red-200 rounded-lg">
+          <p class="text-sm text-danger" x-text="submitError"></p>
+        </div>
+
+      </div>
+
+      <!-- Form footer -->
+      <div class="flex items-center justify-end gap-3 px-6 py-4 border-t border-border bg-slate-50">
+        <button @click="currentView = 'list'"
+                class="px-4 py-2 text-sm font-medium text-slate-600 border border-border rounded-md bg-white hover:bg-slate-50 transition-colors">
+          {% trans "Cancel" %}
+        </button>
+        <button @click="submitForm()"
+                :disabled="submitting"
+                class="px-4 py-2 text-sm font-medium text-white rounded-md transition-colors disabled:opacity-50"
+                style="background:#4f46e5;"
+                @mouseover="$el.style.background='#4338ca'"
+                @mouseout="$el.style.background='#4f46e5'">
+          <span x-show="!submitting" x-text="editingUser ? '{% trans "Save Changes" %}' : '{% trans "Create User" %}'"></span>
+          <span x-show="submitting">{% trans "Saving…" %}</span>
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── Delete Confirm Modal ───────────────────── -->
+  <div x-show="deleteModalOpen"
+       x-cloak
+       class="fixed inset-0 z-50 flex items-center justify-center"
+       x-transition:enter="transition ease-out duration-150"
+       x-transition:enter-start="opacity-0"
+       x-transition:enter-end="opacity-100">
+    <div class="absolute inset-0 bg-slate-900/40" @click="deleteModalOpen = false"></div>
+    <div class="relative bg-white rounded-lg shadow-lg w-full max-w-md mx-4 z-10 p-6"
+         x-transition:enter="transition ease-out duration-150"
+         x-transition:enter-start="opacity-0 scale-95"
+         x-transition:enter-end="opacity-100 scale-100">
+      <h3 class="text-sm font-semibold text-slate-800 mb-2">{% trans "Delete User" %}</h3>
+      <p class="text-sm text-muted mb-5">
+        {% trans "Are you sure you want to delete" %}
+        <strong class="text-slate-700" x-text="userToDelete?.full_name"></strong>?
+        {% trans "This action cannot be undone." %}
+      </p>
+      <div class="flex justify-end gap-3">
+        <button @click="deleteModalOpen = false"
+                class="px-4 py-2 text-sm font-medium text-slate-600 border border-border rounded-md hover:bg-slate-50">
+          {% trans "Cancel" %}
+        </button>
+        <button @click="deleteUser()"
+                class="px-4 py-2 text-sm font-medium text-white rounded-md"
+                style="background:#ef4444;">
+          {% trans "Delete" %}
+        </button>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const CSRF = document.querySelector('meta[name=csrf-token]').content;
+
+function usersPage() {
+  return {
+    currentView: 'list',
+    loading: false,
+    submitting: false,
+    users: [],
+    editingUser: null,
+    deleteModalOpen: false,
+    userToDelete: null,
+    submitError: null,
+    search: '',
+    roleFilter: '',
+    deptFilter: '',
+    currentPage: 1,
+    pageSize: 20,
+    totalCount: 0,
+    form: { first_name:'', last_name:'', email:'', role:'', department_id:'', employee_id:'', password:'', is_active: true, extra_profile_data: { job_title:'', monthly_salary:'', is_guard: false, fingerprint_id:'' } },
+    formErrors: {},
+
+    get totalPages() {
+      return Math.ceil(this.totalCount / this.pageSize);
+    },
+
+    // Smart windowed pagination: always show first, last, current ±2, with ellipsis
+    get pageWindow() {
+      const total = this.totalPages;
+      const cur = this.currentPage;
+      if (total <= 0) return [];
+
+      const delta = 2; // pages around current
+      const pages = new Set();
+      pages.add(1);
+      pages.add(total);
+      for (let p = Math.max(2, cur - delta); p <= Math.min(total - 1, cur + delta); p++) {
+        pages.add(p);
+      }
+
+      const sorted = [...pages].sort((a, b) => a - b);
+      const items = [];
+      let prev = 0;
+      for (const p of sorted) {
+        if (p - prev > 1) {
+          items.push({ type: 'ellipsis', key: 'e' + p });
+        }
+        items.push({ type: 'page', page: p, key: 'p' + p });
+        prev = p;
+      }
+      return items;
+    },
+
+    async init() {
+      // Auto-lock to dept head's department if applicable
+      {% if dept_head_department_id %}
+      this.deptFilter = '{{ dept_head_department_id }}';
+      this.form.department_id = '{{ dept_head_department_id }}';
+      {% endif %}
+      await this.fetchUsers();
+    },
+
+    async fetchUsers() {
+      this.loading = true;
+      try {
+        const params = new URLSearchParams({
+          page: this.currentPage,
+          ...(this.search && { search: this.search }),
+          ...(this.roleFilter && { role: this.roleFilter }),
+          ...(this.deptFilter && { department: this.deptFilter }),
+        });
+        const res = await fetch(`/api/accounts/users/?${params}`);
+        if (!res.ok) throw new Error('Failed');
+        const data = await res.json();
+        this.users = data.results || [];
+        this.totalCount = data.count || 0;
+      } catch(e) {
+        this.users = [];
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    goToPage(p) {
+      if (p < 1 || p > this.totalPages) return;
+      this.currentPage = p;
+      this.fetchUsers();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+
+    openCreate() {
+      this.editingUser = null;
+      this.form = { 
+        first_name:'', last_name:'', email:'', role:'', 
+        department_id:'{% if dept_head_department_id %}{{ dept_head_department_id }}{% endif %}', 
+        employee_id:'', password:'', is_active: true,
+        extra_profile_data: { job_title:'', monthly_salary:'', is_guard: false, fingerprint_id:'' }
+      };
+      this.formErrors = {};
+      this.submitError = null;
+      this.currentView = 'form';
+    },
+
+    openEdit(user) {
+      this.editingUser = user;
+      this.form = {
+        first_name: user.first_name,
+        last_name: user.last_name,
+        email: user.email,
+        role: user.role,
+        department_id: user.department_id || '',
+        employee_id: user.employee_id || '',
+        password: '',
+        is_active: user.is_active,
+        extra_profile_data: { job_title:'', monthly_salary:'', is_guard: false, fingerprint_id:'' }
+      };
+      this.formErrors = {};
+      this.submitError = null;
+      this.currentView = 'form';
+    },
+
+    confirmDelete(user) {
+      this.userToDelete = user;
+      this.deleteModalOpen = true;
+    },
+
+    async deleteUser() {
+      if (!this.userToDelete) return;
+      try {
+        const res = await fetch(`/api/accounts/users/${this.userToDelete.id}/`, {
+          method: 'DELETE',
+          headers: { 'X-CSRFToken': CSRF }
+        });
+        if (!res.ok) throw new Error('Delete failed');
+        this.deleteModalOpen = false;
+        this.userToDelete = null;
+        await this.fetchUsers();
+      } catch(e) {
+        alert('{% trans "Failed to delete user" %}: ' + e.message);
+      }
+    },
+
+    async submitForm() {
+      this.formErrors = {};
+      this.submitError = null;
+      if (!this.form.first_name) this.formErrors.first_name = '{% trans "Required" %}';
+      if (!this.form.last_name)  this.formErrors.last_name  = '{% trans "Required" %}';
+      if (!this.form.email)      this.formErrors.email      = '{% trans "Required" %}';
+      if (!this.form.role)       this.formErrors.role       = '{% trans "Required" %}';
+      if (!this.editingUser && !this.form.password) this.formErrors.password = '{% trans "Required" %}';
+      if (Object.keys(this.formErrors).length) return;
+
+      this.submitting = true;
+      try {
+        const url    = this.editingUser ? `/api/accounts/users/${this.editingUser.id}/` : '/api/accounts/users/';
+        const method = this.editingUser ? 'PATCH' : 'POST';
+        const payload = { ...this.form };
+        if (this.editingUser && !payload.password) delete payload.password;
+
+        const res = await fetch(url, {
+          method,
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) {
+          const err = await res.json();
+          if (err.errors) this.formErrors = err.errors;
+          else this.submitError = err.detail || '{% trans "Failed to save user" %}';
+          return;
+        }
+        this.currentView = 'list';
+        await this.fetchUsers();
+      } catch(e) {
+        this.submitError = e.message;
+      } finally {
+        this.submitting = false;
+      }
+    }
+  }
+}
+</script>
+{% endblock %}

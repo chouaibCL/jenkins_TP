@@ -1,0 +1,283 @@
+{% load i18n static %}
+{% get_current_language as current_lang %}
+<!DOCTYPE html>
+<html lang="{{ current_lang }}" dir="{% if current_lang == 'ar' %}rtl{% else %}ltr{% endif %}" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FacultyTracker — Université de Tebessa</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Tajawal:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/dist/styles.css' %}">
+
+  <style>
+    html[dir="ltr"] body { font-family: 'Inter', system-ui, sans-serif; }
+    html[dir="rtl"] body { font-family: 'Tajawal', sans-serif; }
+
+    .glow-indigo { background: radial-gradient(closest-side, rgba(99,102,241,0.32), transparent 70%); }
+    .glow-cyan   { background: radial-gradient(closest-side, rgba(56,189,248,0.18), transparent 70%); }
+    .grid-mask {
+      background-image: linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px);
+      background-size: 48px 48px;
+      mask-image: radial-gradient(ellipse 80% 60% at 50% 40%, #000 30%, transparent 80%);
+      -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 40%, #000 30%, transparent 80%);
+    }
+    .lang-btn {
+      display:inline-flex;align-items:center;gap:.3rem;padding:.3rem .7rem;
+      border-radius:6px;border:1.5px solid rgba(255,255,255,.2);background:transparent;
+      font-size:.75rem;font-weight:500;color:rgba(255,255,255,.7);cursor:pointer;
+      transition:all .15s;font-family:inherit;
+    }
+    .lang-btn:hover,.lang-btn.active{border-color:#fff;color:#fff;background:rgba(255,255,255,.08);}
+
+    /* ─── RTL overrides ─── */
+
+    /* Flip directional arrows */
+    html[dir="rtl"] .arrow-icon { transform: scaleX(-1); }
+
+    /* Nav: sign-in button margin side */
+    html[dir="rtl"] .signin-btn { margin-left: 0; margin-right: .25rem; }
+
+    /* Hero glow orbs: mirror horizontally */
+    html[dir="rtl"] .glow-tl { left: auto; right: -11rem; top: -15rem; }
+    html[dir="rtl"] .glow-br { right: auto; left: -7rem; bottom: -16rem; }
+
+    /* Mock card positions: mirror left/right */
+    html[dir="rtl"] .card-schedule { right: auto; left: 0; }
+    html[dir="rtl"] .card-attendance { left: auto; right: 0; }
+
+    /* Mock card accent borders: flip side */
+    html[dir="rtl"] .accent-l { border-left: none !important; border-right: 3px solid currentColor; }
+    html[dir="rtl"] .accent-violet { border-left: none !important; border-right: 3px solid #7c3aed; }
+    html[dir="rtl"] .accent-emerald { border-left: none !important; border-right: 3px solid #10b981; }
+    html[dir="rtl"] .accent-blue { border-left: none !important; border-right: 3px solid #3b82f6; }
+
+    /* Mock card window dots: keep LTR order (decorative) */
+    .card-titlebar { direction: ltr; }
+    /* But label text should be readable in RTL */
+    html[dir="rtl"] .card-titlebar .card-label { direction: rtl; unicode-bidi: embed; }
+
+    /* Language switcher row */
+    html[dir="rtl"] .lang-switcher { flex-direction: row-reverse; }
+
+    /* Stats: align numbers the same way */
+    html[dir="rtl"] .stat-item { text-align: right; }
+  </style>
+</head>
+
+<body class="bg-white text-slate-800 antialiased">
+
+  {# ─── Top nav ─── #}
+  <header class="sticky top-0 z-30 bg-white/85 backdrop-blur border-b border-slate-200">
+    <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg flex items-center justify-center bg-indigo-600 shadow-lg shadow-indigo-500/30">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="white" class="w-4 h-4">
+            <path d="M10.75 16.82A7.462 7.462 0 0115 15.5c.71 0 1.396.098 2.046.282A.75.75 0 0018 15.06v-11a.75.75 0 00-.546-.721A9.006 9.006 0 0015 3a8.963 8.963 0 00-4.25 1.065V16.82zM9.25 4.065A8.963 8.963 0 005 3c-.85 0-1.673.118-2.454.339A.75.75 0 002 4.06v11a.75.75 0 00.954.721A7.506 7.506 0 015 15.5c1.579 0 3.042.487 4.25 1.32V4.065z" />
+          </svg>
+        </div>
+        <div>
+          <p class="text-sm font-semibold tracking-tight text-slate-900 leading-none">FacultyTracker</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">Université de Tebessa</p>
+        </div>
+      </div>
+      <nav class="flex items-center gap-3">
+        <a href="#features" class="hidden sm:inline text-xs text-slate-600 hover:text-slate-900 px-2 py-1 rounded">{% trans "Features" %}</a>
+        <a href="#roles"    class="hidden sm:inline text-xs text-slate-600 hover:text-slate-900 px-2 py-1 rounded">{% trans "Roles" %}</a>
+        <a href="#how"      class="hidden sm:inline text-xs text-slate-600 hover:text-slate-900 px-2 py-1 rounded">{% trans "How it works" %}</a>
+        <a href="{% url 'login' %}"
+           class="signin-btn ml-1 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-700 transition-colors shadow-sm shadow-indigo-500/30">
+          {% trans "Sign in" %}
+          <svg viewBox="0 0 20 20" fill="currentColor" class="w-3.5 h-3.5 arrow-icon"><path fill-rule="evenodd" d="M3 10a.75.75 0 01.75-.75h10.638L10.23 5.29a.75.75 0 111.04-1.08l5.5 5.25a.75.75 0 010 1.08l-5.5 5.25a.75.75 0 11-1.04-1.08l4.158-3.96H3.75A.75.75 0 013 10z" clip-rule="evenodd" /></svg>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  {# ─── Hero ─── #}
+  <section class="relative overflow-hidden bg-slate-900 text-white">
+    <div class="glow-tl absolute -top-60 -left-44 w-[720px] h-[720px] glow-indigo blur-md pointer-events-none"></div>
+    <div class="glow-br absolute -bottom-64 -right-28 w-[640px] h-[640px] glow-cyan blur-md pointer-events-none"></div>
+    <div class="absolute inset-0 grid-mask pointer-events-none"></div>
+
+    <div class="relative max-w-6xl mx-auto px-6 pt-24 pb-28">
+      <div class="grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr] gap-12 lg:gap-16 items-center">
+
+        <div>
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[11px] font-medium text-indigo-200 tracking-wide">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-300 ring-4 ring-emerald-300/20"></span>
+            {% trans "Faculté des Sciences · Informatique &amp; Mathématiques" %}
+          </span>
+          <h1 class="mt-5 text-4xl md:text-5xl lg:text-[3.5rem] font-bold tracking-tight leading-[1.05]">
+            {% trans "The academic week," %}<br>
+            <span class="bg-gradient-to-r from-indigo-400 via-violet-300 to-cyan-300 bg-clip-text text-transparent">{% trans "without the paperwork." %}</span>
+          </h1>
+          <p class="mt-5 max-w-xl text-[15px] text-slate-300 leading-relaxed">
+            {% trans "Schedules, attendance, and absence justifications — one source of truth for every role. Built around the Algerian academic calendar and the dean's office FET timetable export." %}
+          </p>
+          <div class="mt-8 flex flex-wrap items-center gap-2.5">
+            <a href="{% url 'login' %}"
+               class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 hover:-translate-y-0.5 transition shadow-md shadow-indigo-500/30">
+              {% trans "Sign in to your account" %}
+              <svg viewBox="0 0 20 20" fill="currentColor" class="w-3.5 h-3.5 arrow-icon"><path fill-rule="evenodd" d="M3 10a.75.75 0 01.75-.75h10.638L10.23 5.29a.75.75 0 111.04-1.08l5.5 5.25a.75.75 0 010 1.08l-5.5 5.25a.75.75 0 11-1.04-1.08l4.158-3.96H3.75A.75.75 0 013 10z" clip-rule="evenodd" /></svg>
+            </a>
+            <a href="#how" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium text-slate-200 bg-white/5 hover:bg-white/10 border border-white/10 transition">
+              {% trans "See how it works" %}
+            </a>
+          </div>
+
+          <!-- Language switcher in hero -->
+          <div class="lang-switcher" style="margin-top:2rem;display:flex;align-items:center;gap:.5rem;">
+            {% with full_path=request.get_full_path %}
+            <form action="{% url 'set_language' %}" method="post" style="display:contents;">
+              {% csrf_token %}
+              {% with ar_prefix="/ar/" %}
+              <input type="hidden" name="next"
+                     value="{% if full_path|slice:':4' == ar_prefix %}/{{ full_path|slice:'4:' }}{% else %}{{ full_path }}{% endif %}">
+              {% endwith %}
+              <button type="submit" name="language" value="en" class="lang-btn {% if current_lang == 'en' %}active{% endif %}">🇬🇧 English</button>
+              <button type="submit" name="language" value="ar" class="lang-btn {% if current_lang == 'ar' %}active{% endif %}">🇩🇿 العربية</button>
+            </form>
+            {% endwith %}
+          </div>
+
+          <div class="mt-8 grid grid-cols-3 gap-10 max-w-md">
+            <div class="stat-item">
+              <p class="text-2xl font-bold tracking-tight text-white">6</p>
+              <p class="mt-1 text-[11px] uppercase tracking-widest text-slate-400">{% trans "Séance slots" %}</p>
+            </div>
+            <div class="stat-item">
+              <p class="text-2xl font-bold tracking-tight text-white">4</p>
+              <p class="mt-1 text-[11px] uppercase tracking-widest text-slate-400">{% trans "User roles" %}</p>
+            </div>
+            <div class="stat-item">
+              <p class="text-2xl font-bold tracking-tight text-white">1</p>
+              <p class="mt-1 text-[11px] uppercase tracking-widest text-slate-400">{% trans "Source of truth" %}</p>
+            </div>
+          </div>
+        </div>
+
+        {# Right column — preview cards #}
+        <div class="relative min-h-[420px]">
+
+          <!-- Schedule card -->
+          <div class="card-schedule absolute right-0 top-3 w-[88%] rounded-2xl bg-white text-slate-800 overflow-hidden rotate-2
+                      shadow-[0_1px_2px_rgba(0,0,0,0.06),0_12px_32px_-10px_rgba(0,0,0,0.45),0_30px_60px_-20px_rgba(0,0,0,0.35)]">
+            <div class="card-titlebar flex items-center gap-1.5 px-3.5 py-2.5 border-b border-slate-200 bg-slate-50">
+              <span class="w-2 h-2 rounded-full bg-red-300"></span>
+              <span class="w-2 h-2 rounded-full bg-amber-300"></span>
+              <span class="w-2 h-2 rounded-full bg-green-300"></span>
+              <span class="card-label ml-2 text-[11px] text-slate-500">{% trans "My week — semester week 7" %}</span>
+            </div>
+            <div class="grid grid-cols-[60px_repeat(3,1fr)] text-[11px]">
+              <div class="px-2.5 py-2 bg-slate-50 text-slate-400">{% trans "Slot" %}</div>
+              <div class="px-2.5 py-2 font-semibold text-slate-700 border-b border-slate-200">{% trans "Sun" %}</div>
+              <div class="px-2.5 py-2 font-semibold text-slate-700 border-b border-slate-200">{% trans "Mon" %}</div>
+              <div class="px-2.5 py-2 font-semibold text-slate-700 border-b border-slate-200">{% trans "Tue" %}</div>
+              <div class="px-2.5 py-2 bg-slate-50 text-slate-400 border-b border-slate-100">S2 09:45</div>
+              <div class="border-b border-slate-100"></div>
+              <div class="border-b border-slate-100">
+                <div class="m-1 px-2 py-1.5 rounded-md bg-violet-50 text-violet-700 font-semibold leading-snug border-l-[3px] border-violet-600 accent-violet">
+                  Algèbre 2<br><span class="font-normal opacity-70">Amphi 4</span>
+                </div>
+              </div>
+              <div class="border-b border-slate-100"></div>
+              <div class="px-2.5 py-2 bg-slate-50 text-slate-400 border-b border-slate-100">S3 11:30</div>
+              <div class="border-b border-slate-100">
+                <div class="m-1 px-2 py-1.5 rounded-md bg-emerald-50 text-emerald-700 font-semibold leading-snug border-l-[3px] border-emerald-500 accent-emerald">
+                  TP · G3<br><span class="font-normal opacity-70">Salle 02</span>
+                </div>
+              </div>
+              <div class="border-b border-slate-100"></div>
+              <div class="border-b border-slate-100">
+                <div class="m-1 px-2 py-1.5 rounded-md bg-blue-50 text-blue-700 font-semibold leading-snug border-l-[3px] border-blue-500 accent-blue">
+                  TD · Sec 1<br><span class="font-normal opacity-70">Salle 06</span>
+                </div>
+              </div>
+              <div class="px-2.5 py-2 bg-slate-50 text-slate-400">S5 14:45</div>
+              <div></div>
+              <div>
+                <div class="m-1 px-2 py-1.5 rounded-md bg-violet-50 text-violet-700 font-semibold leading-snug border-l-[3px] border-violet-600 accent-violet">
+                  Analyse 4<br><span class="font-normal opacity-70">Amphi 2</span>
+                </div>
+              </div>
+              <div></div>
+            </div>
+          </div>
+
+          <!-- Attendance card -->
+          <div class="card-attendance absolute left-0 bottom-3 w-[64%] rounded-2xl bg-white text-slate-800 overflow-hidden -rotate-3
+                      shadow-[0_1px_2px_rgba(0,0,0,0.06),0_12px_32px_-10px_rgba(0,0,0,0.45),0_30px_60px_-20px_rgba(0,0,0,0.35)]">
+            <div class="card-titlebar flex items-center gap-1.5 px-3.5 py-2.5 border-b border-slate-200 bg-slate-50">
+              <span class="w-2 h-2 rounded-full bg-red-300"></span>
+              <span class="w-2 h-2 rounded-full bg-amber-300"></span>
+              <span class="w-2 h-2 rounded-full bg-green-300"></span>
+              <span class="card-label ml-2 text-[11px] text-slate-500">{% trans "Attendance" %} · TD Sec 1</span>
+            </div>
+            <div class="px-3.5 py-2.5 flex items-center justify-between border-b border-slate-100 text-xs">
+              <p class="text-slate-700">CHOUAIB LAADJAL<br><span class="text-[10px] text-slate-400">Bac 2023 · G2</span></p>
+              <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-semibold">{% trans "Present" %}</span>
+            </div>
+            <div class="px-3.5 py-2.5 flex items-center justify-between border-b border-slate-100 text-xs">
+              <p class="text-slate-700">MARAM MENAI<br><span class="text-[10px] text-slate-400">Bac 2023 · G2</span></p>
+              <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-semibold">2 {% trans "absences" %}</span>
+            </div>
+            <div class="px-3.5 py-2.5 flex items-center justify-between text-xs">
+              <p class="text-slate-700">HASNA SEKHRI<br><span class="text-[10px] text-slate-400">Bac 2023 · G2</span></p>
+              <span class="px-2 py-0.5 rounded-full bg-red-50 text-red-700 text-[10px] font-semibold">{% trans "Excluded" %}</span>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  {# ─── Features ─── #}
+  <section id="features" class="max-w-6xl mx-auto px-6 py-22 lg:py-24">
+    <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-indigo-600">{% trans "What it does" %}</p>
+    <h2 class="mt-2 text-2xl md:text-3xl font-semibold tracking-tight text-slate-900 max-w-2xl">
+      {% trans "A single source of truth, all week long." %}
+    </h2>
+    <div class="mt-10 grid grid-cols-1 md:grid-cols-3 gap-5">
+      <article class="rounded-2xl border border-slate-200 bg-white p-6 transition hover:-translate-y-0.5 hover:shadow-xl hover:border-slate-300">
+        <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25" /></svg>
+        </div>
+        <h3 class="mt-4 text-[15px] font-semibold text-slate-900">{% trans "Live timetable" %}</h3>
+        <p class="mt-2 text-[13px] text-slate-600 leading-relaxed">{% trans "Sun–Thu plus Saturday remote, the six fixed séance slots. Every role sees the slice that's relevant." %}</p>
+      </article>
+      <article class="rounded-2xl border border-slate-200 bg-white p-6 transition hover:-translate-y-0.5 hover:shadow-xl hover:border-slate-300">
+        <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+        </div>
+        <h3 class="mt-4 text-[15px] font-semibold text-slate-900">{% trans "Attendance & eligibility" %}</h3>
+        <p class="mt-2 text-[13px] text-slate-600 leading-relaxed">{% trans "Per-matière thresholds (3 unjustified or 5 justified absences), warnings one absence before exclusion." %}</p>
+      </article>
+      <article class="rounded-2xl border border-slate-200 bg-white p-6 transition hover:-translate-y-0.5 hover:shadow-xl hover:border-slate-300">
+        <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" /></svg>
+        </div>
+        <h3 class="mt-4 text-[15px] font-semibold text-slate-900">{% trans "Bulk import" %}</h3>
+        <p class="mt-2 text-[13px] text-slate-600 leading-relaxed">{% trans "The dean's office uploads the FET XML once per semester and the per-specialty Excel rosters." %}</p>
+      </article>
+    </div>
+  </section>
+
+  {# ─── Footer ─── #}
+  <footer class="border-t border-slate-200">
+    <div class="max-w-6xl mx-auto px-6 py-8 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
+      <p>&copy; {% now "Y" %} Faculté des Sciences — Université de Tebessa</p>
+      <p>
+        <a href="{% url 'login' %}" class="text-indigo-600 hover:text-indigo-700">{% trans "Sign in" %}</a>
+        <span class="mx-2 text-slate-300">·</span>
+        <a href="/admin/" class="text-indigo-600 hover:text-indigo-700">Admin</a>
+      </p>
+    </div>
+  </footer>
+
+</body>
+</html>

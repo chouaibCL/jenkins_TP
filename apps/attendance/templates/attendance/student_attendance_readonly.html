@@ -1,0 +1,457 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{# =========================================================================
+   attendance/student_attendance_readonly.html
+   Read-only student list for a given course / section / group.
+   No forms, no buttons that modify data, GET-only page.
+
+   UPDATED: Clicking on the total absence count opens a detail modal
+   showing each absence date and its justification status (Justified /
+   Unjustified).  The teacher cannot approve/reject or view documents.
+   ========================================================================= #}
+
+{% block title %}{% trans "Student Attendance" %} — {{ group }}{% endblock %}
+
+{% block content %}
+<div class="page-wrapper" style="padding: 1.5rem;">
+
+  {# ── Breadcrumb ── #}
+  <nav aria-label="breadcrumb" style="margin-bottom: 1.25rem;">
+    <ol class="breadcrumb" style="display:flex; gap:.5rem; list-style:none; padding:0; margin:0; font-size:.85rem; color: var(--color-muted);">
+      <li><a href="{% url 'attendance:student_attendance' %}" style="color:var(--color-primary); text-decoration:none;">{% trans "Attendance" %}</a></li>
+      <li style="padding: 0 .25rem;">/</li>
+      <li><a href="{% url 'attendance:student_attendance_sections' course_id=course.pk %}" style="color:var(--color-primary); text-decoration:none;">{{ course.name }}</a></li>
+      <li style="padding: 0 .25rem;">/</li>
+      <li><a href="{% url 'attendance:student_attendance_groups' course_id=course.pk section_id=section.pk %}" style="color:var(--color-primary); text-decoration:none;">{{ section }}</a></li>
+      <li style="padding: 0 .25rem;">/</li>
+      <li aria-current="page" style="color:#1e293b; font-weight:500;">{{ group }}</li>
+    </ol>
+  </nav>
+
+  {# ── Page header ── #}
+  <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem; margin-bottom:1.5rem;">
+    <div>
+      <h1 style="font-size:1.35rem; font-weight:700; margin:0 0 .25rem;">
+        {% trans "Student Attendance" %} — {{ group }}
+      </h1>
+      <p style="margin:0; font-size:.875rem; color:var(--color-muted);">
+        {{ course.name }} &nbsp;·&nbsp; {{ section }}
+      </p>
+    </div>
+
+    {# Read-only badge #}
+    <span style="
+        display:inline-flex; align-items:center; gap:.4rem;
+        background:#f1f5f9; border:1px solid var(--color-border);
+        color:var(--color-muted); font-size:.78rem; font-weight:600;
+        padding:.35rem .75rem; border-radius:999px; white-space:nowrap;">
+      <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24"
+           fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round" stroke-linejoin="round">
+        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+        <circle cx="12" cy="12" r="3"/>
+      </svg>
+      {% trans "Read-only" %}
+    </span>
+  </div>
+
+  {# ── Info note about clickable absences ── #}
+  {% if student_rows %}
+  <div style="
+      display:flex; align-items:center; gap:.6rem;
+      background:#eff6ff; border:1px solid #bfdbfe;
+      border-radius:.5rem; padding:.6rem 1rem;
+      font-size:.82rem; color:#1e40af;
+      margin-bottom:1rem;">
+    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24"
+         fill="none" stroke="currentColor" stroke-width="2"
+         stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+      <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/>
+      <line x1="12" y1="16" x2="12.01" y2="16"/>
+    </svg>
+    {% trans "Click on the total absences count to see the detailed absence history for that student." %}
+  </div>
+  {% endif %}
+
+  {# ── Card ── #}
+  <div style="
+      background:#fff;
+      border:1px solid var(--color-border);
+      border-radius:.75rem;
+      overflow:hidden;
+      box-shadow: 0 1px 3px rgba(0,0,0,.06);">
+
+    {% if student_rows %}
+    <div style="overflow-x:auto;">
+      <table style="
+          width:100%; border-collapse:collapse;
+          font-size:.875rem; color:#1e293b;">
+
+        {# ── Table head ── #}
+        <thead>
+          <tr style="background:#f8fafc; border-bottom:2px solid var(--color-border);">
+            <th style="padding:.75rem 1rem; text-align:left; font-weight:600; color:var(--color-muted); width:3rem;">#</th>
+            <th style="padding:.75rem 1rem; text-align:left; font-weight:600; color:var(--color-muted);">{% trans "Matricule" %}</th>
+            <th style="padding:.75rem 1rem; text-align:left; font-weight:600; color:var(--color-muted);">{% trans "Full Name" %}</th>
+            <th style="padding:.75rem 1rem; text-align:center; font-weight:600; color:#2563eb;">{% trans "TD Absences" %}</th>
+            <th style="padding:.75rem 1rem; text-align:center; font-weight:600; color:#7c3aed;">{% trans "TP Absences" %}</th>
+            <th style="padding:.75rem 1rem; text-align:center; font-weight:600; color:#dc2626;">
+              {% trans "Total Absences" %}
+              <span style="font-size:.7rem; font-weight:400; color:var(--color-muted); display:block;">
+                {% trans "(click for details)" %}
+              </span>
+            </th>
+          </tr>
+        </thead>
+
+        {# ── Table body ── #}
+        <tbody>
+          {% for row in student_rows %}
+          <tr style="border-bottom:1px solid var(--color-border);
+                     background:{% cycle '#fff' '#f8fafc' %};"
+              onmouseover="this.style.background='#f0f4ff'"
+              onmouseout="this.style.background='{% cycle '#fff' '#f8fafc' %}'">
+
+            {# Row number #}
+            <td style="padding:.75rem 1rem; color:var(--color-muted);">{{ forloop.counter }}</td>
+
+            {# Matricule #}
+            <td style="padding:.75rem 1rem; font-family:monospace; font-size:.82rem;">
+              {{ row.matricule }}
+            </td>
+
+            {# Full name #}
+            <td style="padding:.75rem 1rem; font-weight:500;">
+              {{ row.student.get_full_name }}
+            </td>
+
+            {# TD Absence badge #}
+            {% with td=row.td_absences|default:0 %}
+            <td style="padding:.75rem 1rem; text-align:center;">
+              {% if td == 0 %}
+                <span style="display:inline-block;background:#dbeafe;color:#1e40af;font-size:.78rem;font-weight:600;padding:.2rem .6rem;border-radius:999px;">0</span>
+              {% elif td <= 2 %}
+                <span style="display:inline-block;background:#bfdbfe;color:#1d4ed8;font-size:.78rem;font-weight:600;padding:.2rem .6rem;border-radius:999px;">{{ td }}</span>
+              {% else %}
+                <span style="display:inline-block;background:#fee2e2;color:#991b1b;font-size:.78rem;font-weight:600;padding:.2rem .6rem;border-radius:999px;">{{ td }}</span>
+              {% endif %}
+            </td>
+            {% endwith %}
+
+            {# TP Absence badge #}
+            {% with tp=row.tp_absences|default:0 %}
+            <td style="padding:.75rem 1rem; text-align:center;">
+              {% if tp == 0 %}
+                <span style="display:inline-block;background:#ede9fe;color:#5b21b6;font-size:.78rem;font-weight:600;padding:.2rem .6rem;border-radius:999px;">0</span>
+              {% elif tp <= 2 %}
+                <span style="display:inline-block;background:#ddd6fe;color:#6d28d9;font-size:.78rem;font-weight:600;padding:.2rem .6rem;border-radius:999px;">{{ tp }}</span>
+              {% else %}
+                <span style="display:inline-block;background:#fee2e2;color:#991b1b;font-size:.78rem;font-weight:600;padding:.2rem .6rem;border-radius:999px;">{{ tp }}</span>
+              {% endif %}
+            </td>
+            {% endwith %}
+
+            {# Total Absences badge — CLICKABLE for detail modal #}
+            {% with tot=row.total_absences|default:0 %}
+            <td style="padding:.75rem 1rem; text-align:center;">
+              {% if tot == 0 %}
+                <span style="display:inline-block;background:#dcfce7;color:#166534;font-size:.78rem;font-weight:600;padding:.2rem .6rem;border-radius:999px;">0</span>
+              {% else %}
+                <button
+                  onclick="openAbsenceDetail({{ row.student.pk }}, '{{ row.student.get_full_name|escapejs }}')"
+                  title="{% trans 'View absence details' %}"
+                  style="
+                    display:inline-flex; align-items:center; gap:.3rem;
+                    {% if tot >= 5 %}background:#fee2e2;color:#991b1b;{% elif tot >= 4 %}background:#fef9c3;color:#854d0e;{% else %}background:#fef9c3;color:#854d0e;{% endif %}
+                    font-size:.78rem; font-weight:600;
+                    padding:.2rem .65rem; border-radius:999px;
+                    border:none; cursor:pointer;
+                    transition: opacity .15s;">
+                  {{ tot }}
+                  <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"
+                       viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                       stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                    <circle cx="12" cy="12" r="3"/>
+                  </svg>
+                </button>
+              {% endif %}
+            </td>
+            {% endwith %}
+          </tr>
+          {% endfor %}
+        </tbody>
+
+        {# ── Footer summary ── #}
+        <tfoot>
+          <tr style="background:#f8fafc; border-top:2px solid var(--color-border);">
+            <td colspan="5" style="padding:.65rem 1rem; font-size:.8rem; color:var(--color-muted); font-weight:500;">
+              {% blocktrans count count=student_rows|length %}
+                {{ count }} student
+              {% plural %}
+                {{ count }} students
+              {% endblocktrans %}
+            </td>
+            <td style="padding:.65rem 1rem; text-align:center; font-size:.8rem; color:var(--color-muted);">
+              &nbsp;
+            </td>
+          </tr>
+        </tfoot>
+
+      </table>
+    </div>
+
+    {% else %}
+    {# ── Empty state ── #}
+    <div style="
+        display:flex; flex-direction:column; align-items:center;
+        justify-content:center; gap:1rem;
+        padding: 4rem 2rem; color:var(--color-muted); text-align:center;">
+      <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"
+           viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
+           style="opacity:.35;">
+        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+        <circle cx="9" cy="7" r="4"/>
+        <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+        <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+      </svg>
+      <p style="margin:0; font-size:1rem; font-weight:500; color:#64748b;">
+        {% trans "No students found in this group" %}
+      </p>
+      <p style="margin:0; font-size:.85rem;">
+        {% trans "Make sure students are enrolled in this course and assigned to this group." %}
+      </p>
+    </div>
+    {% endif %}
+
+  </div>{# /card #}
+
+</div>{# /page-wrapper #}
+
+
+ <div id="absence-detail-overlay"
+     style="position:fixed; inset:0; background:rgba(0,0,0,.45);
+            z-index:9000; align-items:center; justify-content:center;">
+  <div style="
+      background:#fff; border-radius:.75rem;
+      box-shadow: 0 8px 32px rgba(0,0,0,.2);
+      width:min(520px, 96vw); max-height:85vh;
+      display:flex; flex-direction:column; overflow:hidden;">
+
+    {# Modal header #}
+    <div style="
+        display:flex; align-items:center; justify-content:space-between;
+        padding:1rem 1.25rem;
+        border-bottom:1px solid var(--color-border);
+        background:#f8fafc;">
+      <div>
+        <h2 id="modal-title" style="font-size:1rem; font-weight:700; margin:0;">
+          {% trans "Absence History" %}
+        </h2>
+        <p id="modal-subtitle" style="font-size:.8rem; color:var(--color-muted); margin:.2rem 0 0;">
+          {{ course.name }}
+        </p>
+      </div>
+      <button onclick="closeAbsenceDetail()"
+              style="background:none;border:none;cursor:pointer;padding:.3rem;
+                     color:var(--color-muted);border-radius:.25rem;"
+              title="{% trans 'Close' %}">
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"
+             viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+
+    {# Modal body — scrollable #}
+    <div style="overflow-y:auto; flex:1; padding:1rem 1.25rem;">
+
+      {# Loading state #}
+      <div id="modal-loading" style="
+          display:flex; align-items:center; justify-content:center;
+          gap:.75rem; padding:2rem; color:var(--color-muted); font-size:.875rem;">
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"
+             viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+             style="animation:spin 1s linear infinite;">
+          <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
+        </svg>
+        {% trans "Loading..." %}
+      </div>
+
+      {# Error state #}
+      <div id="modal-error" style="display:none; color:#dc2626; font-size:.875rem; padding:1rem;">
+      </div>
+
+      {# Empty state #}
+      <div id="modal-empty" style="
+          display:none; text-align:center; padding:2rem;
+          color:var(--color-muted); font-size:.875rem;">
+        <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36"
+             viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
+             style="opacity:.4; margin-bottom:.75rem;">
+          <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+          <polyline points="22 4 12 14.01 9 11.01"/>
+        </svg>
+        <p style="margin:0;">{% trans "No absences recorded for this student in this course." %}</p>
+      </div>
+
+      {# Results table #}
+      <div id="modal-content" style="display:none;">
+        {# Summary row #}
+        <div id="modal-summary" style="
+            display:flex; gap:1rem; flex-wrap:wrap;
+            margin-bottom:1rem;">
+        </div>
+
+        <table style="width:100%; border-collapse:collapse; font-size:.85rem;">
+          <thead>
+            <tr style="background:#f8fafc; border-bottom:2px solid var(--color-border);">
+              <th style="padding:.6rem .9rem; text-align:left; font-weight:600; color:var(--color-muted);">#</th>
+              <th style="padding:.6rem .9rem; text-align:left; font-weight:600; color:var(--color-muted);">{% trans "Date" %}</th>
+              <th style="padding:.6rem .9rem; text-align:center; font-weight:600; color:var(--color-muted);">{% trans "Session Type" %}</th>
+              <th style="padding:.6rem .9rem; text-align:center; font-weight:600; color:var(--color-muted);">{% trans "Justification Status" %}</th>
+            </tr>
+          </thead>
+          <tbody id="modal-rows">
+          </tbody>
+        </table>
+
+        {# Informational note at bottom of modal #}
+        <div style="
+            margin-top:1rem; padding:.65rem .9rem;
+            background:#f8fafc; border-radius:.4rem;
+            font-size:.75rem; color:var(--color-muted);
+            border:1px solid var(--color-border);">
+          <strong>{% trans "Note:" %}</strong>
+          {% trans "Justification status is displayed for information only. A student is excluded after 5 total absences, regardless of justification status." %}
+        </div>
+      </div>
+
+    </div>{# /modal body #}
+
+  </div>{# /modal box #}
+</div>{# /overlay #}
+
+
+<style>
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #absence-detail-overlay { display: none; }
+  #absence-detail-overlay.open { display: flex; }
+</style>
+
+<script>
+(function () {
+  'use strict';
+
+  var COURSE_ID = {{ course.pk }};
+  var API_BASE  = '/api/attendance/students/';
+
+  function formatDate(isoStr) {
+    var d = new Date(isoStr);
+    return d.toLocaleDateString('fr-DZ', {day:'2-digit', month:'2-digit', year:'numeric'});
+  }
+
+  function statusBadge(status) {
+    if (status === 'Justified') {
+      return '<span style="display:inline-block;background:#dcfce7;color:#166534;font-size:.75rem;font-weight:600;padding:.2rem .65rem;border-radius:999px;">'
+           + '{% trans "Justified" %}'
+           + '</span>';
+    }
+    return '<span style="display:inline-block;background:#fee2e2;color:#991b1b;font-size:.75rem;font-weight:600;padding:.2rem .65rem;border-radius:999px;">'
+         + '{% trans "Unjustified" %}'
+         + '</span>';
+  }
+
+  function sessionTypeBadge(type) {
+    var colors = {
+      TD: 'background:#dbeafe;color:#1e40af;',
+      TP: 'background:#ede9fe;color:#5b21b6;',
+      COURS: 'background:#f0fdf4;color:#166534;',
+    };
+    var style = colors[type] || 'background:#f1f5f9;color:#475569;';
+    return '<span style="display:inline-block;' + style + 'font-size:.72rem;font-weight:600;padding:.15rem .5rem;border-radius:999px;">' + (type || '—') + '</span>';
+  }
+
+  window.openAbsenceDetail = function (studentId, studentName) {
+    var overlay = document.getElementById('absence-detail-overlay');
+    document.getElementById('modal-title').textContent = studentName;
+    document.getElementById('modal-loading').style.display = 'flex';
+    document.getElementById('modal-error').style.display   = 'none';
+    document.getElementById('modal-empty').style.display   = 'none';
+    document.getElementById('modal-content').style.display = 'none';
+    overlay.classList.add('open');
+    document.body.style.overflow = 'hidden';
+
+    var url = API_BASE + studentId + '/course/' + COURSE_ID + '/absence-detail/';
+    fetch(url, {headers: {'X-Requested-With': 'XMLHttpRequest'}})
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (data) {
+        document.getElementById('modal-loading').style.display = 'none';
+        var absences = data.absences || [];
+        if (absences.length === 0) {
+          document.getElementById('modal-empty').style.display = 'block';
+          return;
+        }
+        // Summary chips
+        var justified   = absences.filter(function(a){ return a.justification_status === 'Justified'; }).length;
+        var unjustified = absences.length - justified;
+        document.getElementById('modal-summary').innerHTML =
+          '<span style="background:#f1f5f9;border:1px solid var(--color-border);border-radius:999px;padding:.25rem .75rem;font-size:.78rem;font-weight:600;color:#475569;">'
+          + absences.length + ' {% trans "total absences" %}'
+          + '</span>'
+          + '<span style="background:#dcfce7;border-radius:999px;padding:.25rem .75rem;font-size:.78rem;font-weight:600;color:#166534;">'
+          + justified + ' {% trans "justified" %}'
+          + '</span>'
+          + '<span style="background:#fee2e2;border-radius:999px;padding:.25rem .75rem;font-size:.78rem;font-weight:600;color:#991b1b;">'
+          + unjustified + ' {% trans "unjustified" %}'
+          + '</span>';
+
+        // Table rows
+        var rows = '';
+        absences.forEach(function (a, i) {
+          var rowBg = i % 2 === 0 ? '#fff' : '#f8fafc';
+          rows += '<tr style="border-bottom:1px solid var(--color-border);background:' + rowBg + ';">'
+               +   '<td style="padding:.55rem .9rem;color:var(--color-muted);">' + (i + 1) + '</td>'
+               +   '<td style="padding:.55rem .9rem;font-weight:500;">' + formatDate(a.date) + '</td>'
+               +   '<td style="padding:.55rem .9rem;text-align:center;">' + sessionTypeBadge(a.session_type) + '</td>'
+               +   '<td style="padding:.55rem .9rem;text-align:center;">' + statusBadge(a.justification_status) + '</td>'
+               + '</tr>';
+        });
+        document.getElementById('modal-rows').innerHTML = rows;
+        document.getElementById('modal-content').style.display = 'block';
+      })
+      .catch(function (err) {
+        document.getElementById('modal-loading').style.display = 'none';
+        document.getElementById('modal-error').textContent = '{% trans "Error loading absence details. Please try again." %}';
+        document.getElementById('modal-error').style.display = 'block';
+        console.error('Absence detail error:', err);
+      });
+  };
+
+  window.closeAbsenceDetail = function () {
+    document.getElementById('absence-detail-overlay').classList.remove('open');
+    document.body.style.overflow = '';
+  };
+
+  // Close on overlay click
+  document.getElementById('absence-detail-overlay').addEventListener('click', function (e) {
+    if (e.target === this) { window.closeAbsenceDetail(); }
+  });
+
+  // Close on Escape
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { window.closeAbsenceDetail(); }
+  });
+})();
+</script>
+
+{% endblock %}

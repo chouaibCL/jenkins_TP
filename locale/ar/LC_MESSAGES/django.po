@@ -1,0 +1,1447 @@
+# Arabic translations for Faculty Management System
+# File: locale/ar/LC_MESSAGES/django.po
+#
+# Run after editing:
+#   python manage.py compilemessages
+
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: ar\n"
+"Plural-Forms: nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5;\n"
+
+# === Navigation / Sidebar ===
+msgid "Dashboard"
+msgstr "لوحة التحكم"
+
+msgid "Academics"
+msgstr "الأكاديمية"
+
+msgid "Courses"
+msgstr "المقررات"
+
+msgid "Sections"
+msgstr "الأقسام"
+
+msgid "Attendance"
+msgstr "الحضور"
+
+msgid "Scheduling"
+msgstr "الجدول الزمني"
+
+msgid "Analytics"
+msgstr "الإحصاءات"
+
+msgid "Users"
+msgstr "المستخدمون"
+
+msgid "Ingestion"
+msgstr "استيراد البيانات"
+
+msgid "Settings"
+msgstr "الإعدادات"
+
+msgid "Logout"
+msgstr "تسجيل الخروج"
+
+msgid "Login"
+msgstr "تسجيل الدخول"
+
+msgid "Profile"
+msgstr "الملف الشخصي"
+
+# === Common Actions ===
+msgid "Save"
+msgstr "حفظ"
+
+msgid "Cancel"
+msgstr "إلغاء"
+
+msgid "Delete"
+msgstr "حذف"
+
+msgid "Edit"
+msgstr "تعديل"
+
+msgid "Add"
+msgstr "إضافة"
+
+msgid "Create"
+msgstr "إنشاء"
+
+msgid "Search"
+msgstr "بحث"
+
+msgid "Filter"
+msgstr "تصفية"
+
+msgid "Export"
+msgstr "تصدير"
+
+msgid "Import"
+msgstr "استيراد"
+
+msgid "Upload"
+msgstr "رفع"
+
+msgid "Download"
+msgstr "تنزيل"
+
+msgid "Submit"
+msgstr "إرسال"
+
+msgid "Confirm"
+msgstr "تأكيد"
+
+msgid "Back"
+msgstr "رجوع"
+
+msgid "Next"
+msgstr "التالي"
+
+msgid "Previous"
+msgstr "السابق"
+
+msgid "Close"
+msgstr "إغلاق"
+
+msgid "View"
+msgstr "عرض"
+
+msgid "Details"
+msgstr "التفاصيل"
+
+# === Status / Labels ===
+msgid "Active"
+msgstr "نشط"
+
+msgid "Inactive"
+msgstr "غير نشط"
+
+msgid "Pending"
+msgstr "قيد الانتظار"
+
+msgid "Approved"
+msgstr "موافق عليه"
+
+msgid "Rejected"
+msgstr "مرفوض"
+
+msgid "Present"
+msgstr "حاضر"
+
+msgid "Absent"
+msgstr "غائب"
+
+msgid "Late"
+msgstr "متأخر"
+
+msgid "Justified"
+msgstr "مبرر"
+
+# === Academics ===
+msgid "Course"
+msgstr "المقرر"
+
+msgid "Section"
+msgstr "القسم"
+
+msgid "Specialty"
+msgstr "التخصص"
+
+msgid "Level"
+msgstr "المستوى"
+
+msgid "Semester"
+msgstr "الفصل الدراسي"
+
+msgid "Credits"
+msgstr "الوحدات الدراسية"
+
+msgid "Coefficient"
+msgstr "المعامل"
+
+msgid "Has TD"
+msgstr "يحتوي على أعمال موجهة"
+
+msgid "Has TP"
+msgstr "يحتوي على أعمال تطبيقية"
+
+msgid "Group"
+msgstr "المجموعة"
+
+msgid "Teacher"
+msgstr "الأستاذ"
+
+msgid "Student"
+msgstr "الطالب"
+
+msgid "Academic Year"
+msgstr "السنة الدراسية"
+
+# === Attendance ===
+msgid "Session Attendance"
+msgstr "حضور الجلسة"
+
+msgid "Absence Justification"
+msgstr "تبرير الغياب"
+
+msgid "Justification Queue"
+msgstr "قائمة التبريرات"
+
+msgid "Exam Eligibility"
+msgstr "أهلية الامتحان"
+
+msgid "Student Status"
+msgstr "حالة الطالب"
+
+msgid "Total Sessions"
+msgstr "إجمالي الجلسات"
+
+msgid "Absences"
+msgstr "الغيابات"
+
+msgid "Absences Limit"
+msgstr "حد الغيابات"
+
+msgid "Eligible"
+msgstr "مؤهل"
+
+msgid "Not Eligible"
+msgstr "غير مؤهل"
+
+msgid "Justification"
+msgstr "التبرير"
+
+msgid "Reason"
+msgstr "السبب"
+
+msgid "Date"
+msgstr "التاريخ"
+
+# === Scheduling ===
+msgid "Timetable"
+msgstr "الجدول الدراسي"
+
+msgid "Week"
+msgstr "الأسبوع"
+
+msgid "Day"
+msgstr "اليوم"
+
+msgid "Time"
+msgstr "الوقت"
+
+msgid "Room"
+msgstr "القاعة"
+
+msgid "Type"
+msgstr "النوع"
+
+msgid "Lecture"
+msgstr "محاضرة"
+
+msgid "TD"
+msgstr "أعمال موجهة"
+
+msgid "TP"
+msgstr "أعمال تطبيقية"
+
+msgid "Sunday"
+msgstr "الأحد"
+
+msgid "Monday"
+msgstr "الاثنين"
+
+msgid "Tuesday"
+msgstr "الثلاثاء"
+
+msgid "Wednesday"
+msgstr "الأربعاء"
+
+msgid "Thursday"
+msgstr "الخميس"
+
+msgid "Friday"
+msgstr "الجمعة"
+
+msgid "Saturday"
+msgstr "السبت"
+
+# === Analytics ===
+msgid "Analytics Dashboard"
+msgstr "لوحة الإحصاءات"
+
+msgid "Attendance Rate"
+msgstr "معدل الحضور"
+
+msgid "Statistics"
+msgstr "الإحصائيات"
+
+msgid "Report"
+msgstr "التقرير"
+
+msgid "Overview"
+msgstr "نظرة عامة"
+
+msgid "Performance"
+msgstr "الأداء"
+
+# === Accounts ===
+msgid "Username"
+msgstr "اسم المستخدم"
+
+msgid "Password"
+msgstr "كلمة المرور"
+
+msgid "Email"
+msgstr "البريد الإلكتروني"
+
+msgid "First Name"
+msgstr "الاسم الأول"
+
+msgid "Last Name"
+msgstr "اسم العائلة"
+
+msgid "Role"
+msgstr "الدور"
+
+msgid "Admin"
+msgstr "المسؤول"
+
+msgid "Staff"
+msgstr "الموظف"
+
+msgid "Remember me"
+msgstr "تذكرني"
+
+msgid "Forgot password?"
+msgstr "نسيت كلمة المرور؟"
+
+msgid "Sign in to your account"
+msgstr "تسجيل الدخول إلى حسابك"
+
+msgid "Faculty Management System"
+msgstr "نظام إدارة الكلية"
+
+# === Ingestion ===
+msgid "Upload FET File"
+msgstr "رفع ملف FET"
+
+msgid "Upload Students"
+msgstr "رفع بيانات الطلاب"
+
+msgid "Choose File Type"
+msgstr "اختر نوع الملف"
+
+msgid "Preview"
+msgstr "معاينة"
+
+msgid "Processing"
+msgstr "جارٍ المعالجة"
+
+# === Messages ===
+msgid "Success"
+msgstr "تم بنجاح"
+
+msgid "Error"
+msgstr "خطأ"
+
+msgid "Warning"
+msgstr "تحذير"
+
+msgid "Information"
+msgstr "معلومة"
+
+msgid "No data available"
+msgstr "لا توجد بيانات متاحة"
+
+msgid "Loading..."
+msgstr "جارٍ التحميل..."
+
+msgid "Are you sure?"
+msgstr "هل أنت متأكد؟"
+
+msgid "This action cannot be undone."
+msgstr "لا يمكن التراجع عن هذا الإجراء."
+
+# === Landing page ===
+msgid "Welcome"
+msgstr "مرحباً"
+
+msgid "Get Started"
+msgstr "ابدأ الآن"
+
+msgid "Learn More"
+msgstr "اعرف أكثر"
+
+msgid "Language"
+msgstr "اللغة"
+
+msgid "English"
+msgstr "الإنجليزية"
+
+msgid "Arabic"
+msgstr "العربية"
+
+# === Sidebar / Navbar (missing) ===
+msgid "My Schedule"
+msgstr "جدولي الأسبوعي"
+
+msgid "Justifications"
+msgstr "التبريرات"
+
+msgid "Data Ingestion"
+msgstr "استيراد البيانات"
+
+msgid "My absence status"
+msgstr "حالة غياباتي"
+
+msgid "Dept. Head"
+msgstr "رئيس القسم"
+
+msgid "Section Head"
+msgstr "رئيس الشعبة"
+
+msgid "Teacher"
+msgstr "أستاذ"
+
+msgid "Student"
+msgstr "طالب"
+
+msgid "Toggle navigation"
+msgstr "تبديل التنقل"
+
+msgid "Language selection"
+msgstr "اختيار اللغة"
+
+msgid "Main navigation"
+msgstr "التنقل الرئيسي"
+
+msgid "My Schedule"
+msgstr "جدولي الأسبوعي"
+
+# === JS runtime strings (injected via I18N object) ===
+msgid "Normal"
+msgstr "عادي"
+
+msgid "Warning · justified"
+msgstr "تحذير · مبرر"
+
+msgid "Warning · unjustified"
+msgstr "تحذير · غير مبرر"
+
+msgid "Excluded"
+msgstr "محروم"
+
+msgid "Critical"
+msgstr "حرج"
+
+msgid "Warning"
+msgstr "تحذير"
+
+msgid "Recorded"
+msgstr "مسجل"
+
+msgid "In Progress"
+msgstr "جارٍ"
+
+msgid "Upcoming"
+msgstr "قادم"
+
+msgid "Good"
+msgstr "جيد"
+
+msgid "Present"
+msgstr "حاضر"
+
+msgid "Absent"
+msgstr "غائب"
+
+msgid "Medical"
+msgstr "طبي"
+
+msgid "Administrative"
+msgstr "إداري"
+
+msgid "Family"
+msgstr "عائلي"
+
+msgid "Other"
+msgstr "آخر"
+
+msgid "Active"
+msgstr "نشط"
+
+msgid "Inactive"
+msgstr "غير نشط"
+
+msgid "No sessions today"
+msgstr "لا توجد جلسات اليوم"
+
+msgid "All students on track"
+msgstr "جميع الطلاب ضمن الحد المسموح"
+
+msgid "No one below the 75% threshold."
+msgstr "لا أحد دون عتبة 75%."
+
+msgid "This week"
+msgstr "هذا الأسبوع"
+
+msgid "This month"
+msgstr "هذا الشهر"
+
+msgid "This semester"
+msgstr "هذا الفصل"
+
+msgid "This Week's Attendance"
+msgstr "حضور هذا الأسبوع"
+
+msgid "Today's Sessions"
+msgstr "جلسات اليوم"
+
+msgid "At-Risk Students"
+msgstr "الطلاب في خطر"
+
+msgid "Sessions Today"
+msgstr "جلسات اليوم"
+
+msgid "Attendance Rate"
+msgstr "معدل الحضور"
+
+msgid "Total Students"
+msgstr "إجمالي الطلاب"
+
+msgid "remaining"
+msgstr "متبقية"
+
+msgid "Below 75% threshold"
+msgstr "دون عتبة 75%"
+
+msgid "Across all sections"
+msgstr "عبر جميع الشعب"
+
+msgid "No data available."
+msgstr "لا توجد بيانات."
+
+msgid "No data for this period."
+msgstr "لا توجد بيانات لهذه الفترة."
+
+msgid "Avg. Attendance"
+msgstr "متوسط الحضور"
+
+msgid "Sessions Held"
+msgstr "الجلسات المنعقدة"
+
+msgid "Unrecorded Sessions"
+msgstr "جلسات غير مسجلة"
+
+msgid "Across all sessions"
+msgstr "عبر جميع الجلسات"
+
+msgid "This period"
+msgstr "هذه الفترة"
+
+msgid "Below threshold"
+msgstr "دون العتبة"
+
+msgid "Need attention"
+msgstr "تحتاج انتباهاً"
+
+msgid "Daily Attendance Rate"
+msgstr "معدل الحضور اليومي"
+
+msgid "Highest first"
+msgstr "الأعلى أولاً"
+
+msgid "Absence Rate by Course"
+msgstr "معدل الغياب حسب المقرر"
+
+msgid "Session Coverage"
+msgstr "تغطية الجلسات"
+
+msgid "Period Summary"
+msgstr "ملخص الفترة"
+
+msgid "All Departments"
+msgstr "جميع الأقسام"
+
+msgid "This Week"
+msgstr "هذا الأسبوع"
+
+msgid "This Month"
+msgstr "هذا الشهر"
+
+msgid "This Semester"
+msgstr "هذا الفصل"
+
+msgid "Below 75%"
+msgstr "دون 75%"
+
+msgid "Below 80%"
+msgstr "دون 80%"
+
+msgid "Below 60%"
+msgstr "دون 60%"
+
+msgid "Today"
+msgstr "اليوم"
+
+msgid "Calendar week"
+msgstr "أسبوع تقويمي"
+
+msgid "Weekly pattern"
+msgstr "النمط الأسبوعي"
+
+msgid "No sessions this week."
+msgstr "لا توجد جلسات هذا الأسبوع."
+
+msgid "No recurring schedule."
+msgstr "لا يوجد جدول متكرر."
+
+msgid "Loading your week…"
+msgstr "جارٍ تحميل أسبوعك…"
+
+msgid "Date"
+msgstr "التاريخ"
+
+msgid "Time"
+msgstr "الوقت"
+
+msgid "Room"
+msgstr "القاعة"
+
+msgid "Teacher"
+msgstr "الأستاذ"
+
+msgid "Section"
+msgstr "الشعبة"
+
+msgid "Group"
+msgstr "المجموعة"
+
+msgid "Attendance"
+msgstr "الحضور"
+
+msgid "View attendance"
+msgstr "عرض الحضور"
+
+msgid "Open session"
+msgstr "فتح الجلسة"
+
+msgid "pending"
+msgstr "قيد الانتظار"
+
+msgid "approved"
+msgstr "موافق عليه"
+
+msgid "rejected"
+msgstr "مرفوض"
+
+msgid "Pending"
+msgstr "قيد الانتظار"
+
+msgid "Approved"
+msgstr "موافق عليه"
+
+msgid "Rejected"
+msgstr "مرفوض"
+
+msgid "All"
+msgstr "الكل"
+
+msgid "Student note"
+msgstr "ملاحظة الطالب"
+
+msgid "Reviewer note"
+msgstr "ملاحظة المراجع"
+
+msgid "Kind"
+msgstr "النوع"
+
+msgid "Submitted"
+msgstr "تاريخ الإرسال"
+
+msgid "Document"
+msgstr "الوثيقة"
+
+msgid "View attached file"
+msgstr "عرض الملف المرفق"
+
+msgid "none"
+msgstr "لا يوجد"
+
+msgid "Optional review note (visible to the student)"
+msgstr "ملاحظة مراجعة اختيارية (مرئية للطالب)"
+
+msgid "Approve"
+msgstr "موافقة"
+
+msgid "Reject"
+msgstr "رفض"
+
+msgid "My Dashboard"
+msgstr "لوحتي"
+
+msgid "Track your academic progress and attendance"
+msgstr "تابع تقدمك الأكاديمي وحضورك"
+
+msgid "My Attendance Rate"
+msgstr "معدل حضوري"
+
+msgid "Total Courses"
+msgstr "إجمالي المقررات"
+
+msgid "At-Risk Courses"
+msgstr "المقررات المهددة"
+
+msgid "session(s) scheduled today"
+msgstr "جلسة (جلسات) مقررة اليوم"
+
+msgid "Across all courses this semester"
+msgstr "عبر جميع مقررات هذا الفصل"
+
+msgid "Enrolled this semester"
+msgstr "المسجلة هذا الفصل"
+
+msgid "Courses below 75% attendance"
+msgstr "المقررات دون 75% حضور"
+
+msgid "This Week's Attendance Trend"
+msgstr "اتجاه الحضور هذا الأسبوع"
+
+msgid "Status Breakdown"
+msgstr "توزيع الحالات"
+
+msgid "No enrolled courses found."
+msgstr "لم يتم العثور على مقررات مسجلة."
+
+msgid "Excluded from final exam — contact your Section Head."
+msgstr "محروم من الامتحان النهائي — تواصل مع رئيس شعبتك."
+
+msgid "Manage faculty and staff accounts"
+msgstr "إدارة حسابات الأساتذة والموظفين"
+
+msgid "Search by name, email, ID…"
+msgstr "ابحث بالاسم أو البريد أو المعرف…"
+
+msgid "All Roles"
+msgstr "جميع الأدوار"
+
+msgid "Add User"
+msgstr "إضافة مستخدم"
+
+msgid "user(s)"
+msgstr "مستخدم (مستخدمون)"
+
+msgid "No users found"
+msgstr "لم يتم العثور على مستخدمين"
+
+msgid "Adjust search or filters"
+msgstr "عدّل البحث أو المرشحات"
+
+msgid "Previous"
+msgstr "السابق"
+
+msgid "Next"
+msgstr "التالي"
+
+msgid "Back to Users"
+msgstr "العودة للمستخدمين"
+
+msgid "New User"
+msgstr "مستخدم جديد"
+
+msgid "First Name"
+msgstr "الاسم الأول"
+
+msgid "Last Name"
+msgstr "اسم العائلة"
+
+msgid "Password"
+msgstr "كلمة المرور"
+
+msgid "Active account"
+msgstr "حساب نشط"
+
+msgid "Save Changes"
+msgstr "حفظ التغييرات"
+
+msgid "Create User"
+msgstr "إنشاء مستخدم"
+
+msgid "Cancel"
+msgstr "إلغاء"
+
+msgid "Delete User"
+msgstr "حذف المستخدم"
+
+msgid "Delete"
+msgstr "حذف"
+
+msgid "This action cannot be undone."
+msgstr "لا يمكن التراجع عن هذا الإجراء."
+
+msgid "Manage academic courses, sessions, and assignments"
+msgstr "إدارة المقررات الدراسية والجلسات والتكليفات"
+
+msgid "Search by name or teacher…"
+msgstr "ابحث بالاسم أو الأستاذ…"
+
+msgid "All Teachers"
+msgstr "جميع الأساتذة"
+
+msgid "All Semesters"
+msgstr "جميع الفصول"
+
+msgid "Has TD"
+msgstr "أعمال موجهة"
+
+msgid "Has TP"
+msgstr "أعمال تطبيقية"
+
+msgid "course(s)"
+msgstr "مقرر (مقررات)"
+
+msgid "Add Course"
+msgstr "إضافة مقرر"
+
+msgid "No courses found"
+msgstr "لم يتم العثور على مقررات"
+
+msgid "Adjust filters or add a new course."
+msgstr "عدّل المرشحات أو أضف مقرراً جديداً."
+
+msgid "Unassigned"
+msgstr "غير محدد"
+
+msgid "Back to Courses"
+msgstr "العودة للمقررات"
+
+msgid "New Course"
+msgstr "مقرر جديد"
+
+msgid "Course Name"
+msgstr "اسم المقرر"
+
+msgid "Create Course"
+msgstr "إنشاء مقرر"
+
+msgid "Select role…"
+msgstr "اختر الدور…"
+
+msgid "Select department…"
+msgstr "اختر القسم…"
+
+msgid "Employee ID"
+msgstr "رقم الموظف"
+
+msgid "Select teacher…"
+msgstr "اختر الأستاذ…"
+
+msgid "Select level…"
+msgstr "اختر المستوى…"
+
+msgid "Select specialty…"
+msgstr "اختر التخصص…"
+
+msgid "Justification queue"
+msgstr "قائمة التبريرات"
+
+msgid "Absence justifications"
+msgstr "تبريرات الغياب"
+
+msgid "Review pending student justification requests in your scope."
+msgstr "راجع طلبات تبرير غياب الطلاب المعلقة في نطاق صلاحياتك."
+
+msgid "No pending justifications."
+msgstr "لا توجد تبريرات معلقة."
+
+msgid "No approved justifications yet."
+msgstr "لا توجد تبريرات موافق عليها بعد."
+
+msgid "No rejected justifications."
+msgstr "لا توجد تبريرات مرفوضة."
+
+msgid "No justifications in your scope."
+msgstr "لا توجد تبريرات في نطاق صلاحياتك."
+
+msgid "Justification approved"
+msgstr "تمت الموافقة على التبرير"
+
+msgid "Justification rejected"
+msgstr "تم رفض التبرير"
+
+msgid "Review failed"
+msgstr "فشلت المراجعة"
+
+msgid "Print roster"
+msgstr "طباعة الكشف"
+
+msgid "eligible"
+msgstr "مؤهل"
+
+msgid "excluded"
+msgstr "محروم"
+
+msgid "enrolled"
+msgstr "مسجل"
+
+msgid "Eligible to sit the exam"
+msgstr "مؤهل لأداء الامتحان"
+
+msgid "Excluded from final exam"
+msgstr "محروم من الامتحان النهائي"
+
+msgid "All enrolled students are eligible."
+msgstr "جميع الطلاب المسجلين مؤهلون."
+
+msgid "Submit & Lock"
+msgstr "إرسال وإغلاق"
+
+msgid "Submit and lock attendance?"
+msgstr "هل تريد إرسال وإغلاق الحضور؟"
+
+msgid "Yes, submit & lock"
+msgstr "نعم، أرسل وأغلق"
+
+msgid "This session is locked."
+msgstr "هذه الجلسة مغلقة."
+
+msgid "Attendance submitted"
+msgstr "تم تسجيل الحضور"
+
+msgid "Submission failed"
+msgstr "فشل الإرسال"
+
+msgid "My absence status"
+msgstr "حالة غياباتي"
+
+msgid "Your per-course absence status."
+msgstr "حالة غياباتك لكل مقرر."
+
+msgid "Unjustified"
+msgstr "غير مبرر"
+
+msgid "Justified"
+msgstr "مبرر"
+
+msgid "No enrolled courses."
+msgstr "لا توجد مقررات مسجلة."
+
+msgid "Excluded from final exam"
+msgstr "محروم من الامتحان النهائي"
+
+msgid "Take Attendance"
+msgstr "تسجيل الحضور"
+
+msgid "Dialog"
+msgstr "مربع حوار"
+
+msgid "Confirm"
+msgstr "تأكيد"
+
+msgid "Logout"
+msgstr "تسجيل الخروج"
+
+msgid "Profile"
+msgstr "الملف الشخصي"
+
+msgid "Logged Out Successfully"
+msgstr "تم تسجيل الخروج بنجاح"
+
+msgid "You have been logged out of FacultyTracker."
+msgstr "لقد تم تسجيل خروجك من نظام FacultyTracker."
+
+msgid "Login Again"
+msgstr "تسجيل الدخول مجدداً"
+
+msgid "Return to Home"
+msgstr "العودة للرئيسية"
+
+msgid "Sign in to your account"
+msgstr "تسجيل الدخول إلى حسابك"
+
+msgid "Faculty Management System"
+msgstr "نظام إدارة الكلية"
+
+msgid "Enter your username"
+msgstr "أدخل اسم المستخدم"
+
+msgid "Enter your password"
+msgstr "أدخل كلمة المرور"
+
+msgid "Login"
+msgstr "تسجيل الدخول"
+
+msgid "Forgot your credentials? Contact your department head."
+msgstr "نسيت بيانات الدخول؟ تواصل مع رئيس قسمك."
+
+msgid "Show/hide password"
+msgstr "إظهار/إخفاء كلمة المرور"
+
+# === Final sweep — remaining strings ===
+msgid "Retry"
+msgstr "إعادة المحاولة"
+
+msgid "Student"
+msgstr "الطالب"
+
+msgid "Status"
+msgstr "الحالة"
+
+msgid "No students enrolled in this course."
+msgstr "لا يوجد طلاب مسجلون في هذا المقرر."
+
+msgid "Attendance was already submitted. Records can only be unlocked by a Section Head."
+msgstr "تم تسليم الحضور بالفعل. لا يمكن فتح السجلات إلا من قِبل رئيس الشعبة."
+
+msgid "Check the course's enrollment list before scheduling."
+msgstr "تحقق من قائمة التسجيل في المقرر قبل جدولته."
+
+msgid "Status will appear once you're enrolled in at least one course."
+msgstr "ستظهر الحالة بمجرد تسجيلك في مقرر واحد على الأقل."
+
+msgid "Review pending student justification requests in your scope."
+msgstr "راجع طلبات تبرير الغياب المعلقة للطلاب في نطاق صلاحياتك."
+
+msgid "No approved justifications yet."
+msgstr "لا توجد تبريرات موافق عليها بعد."
+
+msgid "No rejected justifications."
+msgstr "لا توجد تبريرات مرفوضة."
+
+msgid "No justifications in your scope."
+msgstr "لا توجد تبريرات في نطاق صلاحياتك."
+
+msgid "Signature"
+msgstr "التوقيع"
+
+msgid "Use the arrows above to browse other weeks."
+msgstr "استخدم الأسهم أعلاه للتنقل بين الأسابيع."
+
+msgid "Nothing has been imported for you yet."
+msgstr "لم يُستورد أي شيء بعد."
+
+msgid "Select a track to view the timetable"
+msgstr "اختر المسار لعرض الجدول الدراسي"
+
+msgid "Choose a track and optionally a section above."
+msgstr "اختر المسار والشعبة (اختياري) من الأعلى."
+
+msgid "Track"
+msgstr "المسار"
+
+msgid "Credits"
+msgstr "الأرصدة"
+
+msgid "Cours"
+msgstr "مقرر"
+
+msgid "Full Name"
+msgstr "الاسم الكامل"
+
+msgid "Username"
+msgstr "اسم المستخدم"
+
+msgid "Role"
+msgstr "الدور"
+
+msgid "Department"
+msgstr "القسم"
+
+msgid "Actions"
+msgstr "إجراءات"
+
+msgid "Edit"
+msgstr "تعديل"
+
+msgid "Edit User"
+msgstr "تعديل المستخدم"
+
+msgid "Edit Course"
+msgstr "تعديل المقرر"
+
+msgid "Delete Course"
+msgstr "حذف المقرر"
+
+msgid "New User"
+msgstr "مستخدم جديد"
+
+msgid "New Course"
+msgstr "مقرر جديد"
+
+msgid "This action cannot be undone."
+msgstr "لا يمكن التراجع عن هذا الإجراء."
+
+msgid "Course"
+msgstr "المقرر"
+
+msgid "Level"
+msgstr "المستوى"
+
+msgid "Semester"
+msgstr "الفصل الدراسي"
+
+msgid "Sessions"
+msgstr "الجلسات"
+
+msgid "Admin"
+msgstr "مشرف"
+
+msgid "Year of study"
+msgstr "السنة الدراسية"
+
+msgid "FET XML file"
+msgstr "ملف FET بصيغة XML"
+
+msgid "Semester half"
+msgstr "نصف الفصل"
+
+msgid "Number of teaching weeks"
+msgstr "عدد أسابيع التدريس"
+
+msgid "Upload department rosters and timetable exports."
+msgstr "ارفع كشوف القسم وصادرات الجدول الدراسي."
+
+msgid "FET Timetable"
+msgstr "جدول FET الدراسي"
+
+msgid "Student Roster"
+msgstr "كشف الطلاب"
+
+msgid "contact your Section Head."
+msgstr "تواصل مع رئيس شعبتك."
+
+msgid "Lecture"
+msgstr "محاضرة"
+
+msgid "Eligible"
+msgstr "مؤهل"
+
+msgid "exam"
+msgstr "امتحان"
+
+msgid "eligible students"
+msgstr "طالب مؤهل"
+
+msgid "excluded students"
+msgstr "طالب محروم"
+
+msgid "enrolled students"
+msgstr "طالب مسجل"
+
+msgid "All enrolled students are eligible."
+msgstr "جميع الطلاب المسجلين مؤهلون."
+
+msgid "All"
+msgstr "الكل"
+
+msgid "user(s)"
+msgstr "مستخدم"
+
+msgid "course(s)"
+msgstr "مقرر"
+
+msgid "Upload successful"
+msgstr "تم الرفع بنجاح"
+
+msgid "Upload failed"
+msgstr "فشل الرفع"
+
+msgid "Processing…"
+msgstr "جارٍ المعالجة…"
+
+msgid "rows"
+msgstr "صفوف"
+
+msgid "errors"
+msgstr "أخطاء"
+
+msgid "warnings"
+msgstr "تحذيرات"
+
+msgid "Upload FET Timetable"
+msgstr "رفع جدول FET"
+
+msgid "Upload Student Roster"
+msgstr "رفع كشف الطلاب"
+
+msgid "Import Preview"
+msgstr "معاينة الاستيراد"
+
+msgid "Choose import type"
+msgstr "اختر نوع الاستيراد"
+
+msgid "FET XML Timetable"
+msgstr "جدول FET بصيغة XML"
+
+msgid "Student Roster (Excel)"
+msgstr "كشف الطلاب (Excel)"
+
+msgid "Sun"
+msgstr "الأحد"
+
+msgid "Mon"
+msgstr "الاثنين"
+
+msgid "Tue"
+msgstr "الثلاثاء"
+
+msgid "Wed"
+msgstr "الأربعاء"
+
+msgid "Thu"
+msgstr "الخميس"
+
+msgid "Fri"
+msgstr "الجمعة"
+
+msgid "Sat"
+msgstr "السبت"
+
+msgid "Attendance trends, risk monitoring, and course performance"
+msgstr "اتجاهات الحضور ومراقبة المخاطر وأداء المقررات"
+
+msgid "Active Courses"
+msgstr "المقررات النشطة"
+
+msgid "Sessions Held"
+msgstr "الجلسات المنعقدة"
+
+msgid "Unrecorded Sessions"
+msgstr "جلسات غير مسجلة"
+
+msgid "Avg. Attendance"
+msgstr "متوسط الحضور"
+
+msgid "Highest first"
+msgstr "الأعلى أولاً"
+
+msgid "Manage academic courses, sessions, and assignments"
+msgstr "إدارة المقررات الدراسية والجلسات والتكليفات"
+
+msgid "Manage faculty and staff accounts"
+msgstr "إدارة حسابات الأساتذة والموظفين"
+
+msgid "Select role…"
+msgstr "اختر الدور…"
+
+msgid "Select department…"
+msgstr "اختر القسم…"
+
+msgid "Select teacher…"
+msgstr "اختر الأستاذ…"
+
+msgid "Select level…"
+msgstr "اختر المستوى…"
+
+msgid "Select specialty…"
+msgstr "اختر التخصص…"
+
+msgid "Search by name, email, ID…"
+msgstr "ابحث بالاسم أو البريد أو المعرف…"
+
+msgid "Search by name or teacher…"
+msgstr "ابحث بالاسم أو الأستاذ…"
+
+msgid "All Teachers"
+msgstr "جميع الأساتذة"
+
+msgid "All Semesters"
+msgstr "جميع الفصول"
+
+msgid "Has TD"
+msgstr "يحتوي أعمال موجهة"
+
+msgid "Has TP"
+msgstr "يحتوي أعمال تطبيقية"
+
+msgid "Today's Sessions"
+msgstr "جلسات اليوم"
+
+msgid "This Week's Attendance"
+msgstr "حضور هذا الأسبوع"
+
+# === Newly added translations ===
+
+msgid "All Years"
+msgstr "جميع السنوات"
+
+msgid "Year 1"
+msgstr "السنة 1"
+
+msgid "Year 2"
+msgstr "السنة 2"
+
+msgid "Year 3"
+msgstr "السنة 3"
+
+msgid "Year 4"
+msgstr "السنة 4"
+
+msgid "Year 5"
+msgstr "السنة 5"
+
+msgid "Updated"
+msgstr "آخر تحديث"
+
+msgid "Refresh"
+msgstr "تحديث"
+
+msgid "Mark all eligible as:"
+msgstr "تحديد جميع المؤهلين كـ:"
+
+msgid "present"
+msgstr "حاضر"
+
+msgid "absent"
+msgstr "غائب"
+
+msgid "eligible"
+msgstr "مؤهل"
+
+msgid "excluded"
+msgstr "مستبعد"
+
+msgid "enrolled"
+msgstr "مسجل"
+
+msgid "Course-absence state"
+msgstr "حالة الغياب عن المقرر"
+
+msgid "eligible student(s) not yet marked."
+msgstr "طالب(ون) مؤهل(ون) لم يُسجَّل حضورهم بعد."
+
+msgid "All eligible students are marked."
+msgstr "تم تسجيل جميع الطلاب المؤهلين."
+
+msgid "Submit & Lock"
+msgstr "إرسال وقفل"
+
+msgid "Submitting…"
+msgstr "جارٍ الإرسال…"
+
+msgid "This will record attendance for"
+msgstr "سيتم تسجيل الحضور لـ"
+
+msgid "eligible student(s) and"
+msgstr "طالب(ون) مؤهل(ون) و"
+
+msgid "lock the session"
+msgstr "قفل الجلسة"
+
+msgid "Once locked, only a Section Head can reopen this session for edits."
+msgstr "بعد القفل، لا يمكن إعادة فتح الجلسة للتعديل إلا لرئيس الشعبة."
+
+msgid "excluded (skipped — already past threshold)"
+msgstr "مستبعد (متجاوز — تخطى الحد المسموح)"
+
+msgid "Yes, submit & lock"
+msgstr "نعم، إرسال وقفل"
+
+msgid "Cancel"
+msgstr "إلغاء"
+
+msgid "Attendance submitted"
+msgstr "تم إرسال الحضور"
+
+msgid "created"
+msgstr "أُضيف"
+
+msgid "updated"
+msgstr "حُدِّث"
+
+msgid "excluded skipped"
+msgstr "مستبعد تم تخطيه"
+
+msgid "Submission failed"
+msgstr "فشل الإرسال"
+
+msgid "View attached file"
+msgstr "عرض الملف المرفق"
+
+msgid "Student note"
+msgstr "ملاحظة الطالب"
+
+msgid "Reviewer note"
+msgstr "ملاحظة المراجع"
+
+msgid "Document"
+msgstr "وثيقة"
+
+msgid "none"
+msgstr "لا شيء"
+
+msgid "All Sections"
+msgstr "جميع الشعب"
+
+msgid "Session Types"
+msgstr "أنواع الجلسات"
+
+msgid "always"
+msgstr "دائماً"
+
+msgid "Travaux Dirigés"
+msgstr "أعمال موجهة"
+
+msgid "Travaux Pratiques"
+msgstr "أعمال تطبيقية"
+
+msgid "Exam eligibility roster"
+msgstr "قائمة الأهلية للامتحان"
+
+msgid "No eligible students."
+msgstr "لا يوجد طلاب مؤهلون."
+
+msgid "Upload parameters"
+msgstr "معاملات الرفع"
+
+msgid "Show details"
+msgstr "عرض التفاصيل"
+
+msgid "This import is in status"
+msgstr "هذا الاستيراد في حالة"
+
+msgid "no further action available."
+msgstr "لا يوجد إجراء إضافي متاح."
+
+msgid "Overall attendance summary"
+msgstr "ملخص الحضور الإجمالي"
+
+msgid "Loading chart..."
+msgstr "جارٍ تحميل الرسم البياني..."
+
+msgid "Present"
+msgstr "حاضر"
+
+msgid "Absent"
+msgstr "غائب"
+
+msgid "Late"
+msgstr "متأخر"
+
+msgid "Semester"
+msgstr "الفصل الدراسي"
+
+msgid "Attendance Rate"
+msgstr "نسبة الحضور"
+
+msgid "Unjustified Absences"
+msgstr "الغيابات غير المبررة"
+
+msgid "Justified Absences"
+msgstr "الغيابات المبررة"
+
+msgid "Mark all eligible as:"
+msgstr "تحديد جميع المؤهلين كـ:"
+
+msgid "All enrolled students are eligible."
+msgstr "جميع الطلاب المسجلين مؤهلون."
+
+msgid "No exclusions for this course."
+msgstr "لا يوجد استبعاد في هذا المقرر."
+
+msgid "Generated"
+msgstr "تاريخ الإنشاء"

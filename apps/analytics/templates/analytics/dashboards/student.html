@@ -1,0 +1,605 @@
+{# apps/analytics/templates/analytics/dashboards/student.html #}
+{% extends 'base.html' %}
+{% load i18n %}
+
+{% block title %}{% trans "My Dashboard" %}{% endblock %}
+{% block page_title %}{% trans "My Dashboard" %}{% endblock %}
+{% block page_subtitle %}
+  <p class="text-xs text-muted mt-0.5">{% trans "Track your academic progress and attendance" %}</p>
+{% endblock %}
+
+{% block content %}
+<div x-data="studentDashboard()" x-init="init()" x-cloak>
+
+  <!-- Loading State -->
+  <div x-show="loading" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 animate-pulse">
+    <div class="bg-white border border-border rounded-lg p-6">
+      <div class="h-4 bg-slate-100 rounded w-1/3 mb-4"></div>
+      <div class="h-8 bg-slate-100 rounded w-2/3 mb-2"></div>
+      <div class="h-3 bg-slate-100 rounded w-1/2"></div>
+    </div>
+    <div class="bg-white border border-border rounded-lg p-6">
+      <div class="h-4 bg-slate-100 rounded w-1/3 mb-4"></div>
+      <div class="h-8 bg-slate-100 rounded w-2/3 mb-2"></div>
+      <div class="h-3 bg-slate-100 rounded w-1/2"></div>
+    </div>
+    <div class="bg-white border border-border rounded-lg p-6">
+      <div class="h-4 bg-slate-100 rounded w-1/3 mb-4"></div>
+      <div class="h-8 bg-slate-100 rounded w-2/3 mb-2"></div>
+      <div class="h-3 bg-slate-100 rounded w-1/2"></div>
+    </div>
+    <div class="bg-white border border-border rounded-lg p-6">
+      <div class="h-4 bg-slate-100 rounded w-1/3 mb-4"></div>
+      <div class="h-8 bg-slate-100 rounded w-2/3 mb-2"></div>
+      <div class="h-3 bg-slate-100 rounded w-1/2"></div>
+    </div>
+  </div>
+
+  <!-- Stats Cards (4 cards in one row) -->
+  <div x-show="!loading" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    
+    <!-- {% trans "Sessions Today" %} -->
+    <div class="bg-white border border-border rounded-lg p-4">
+      <p class="text-xs font-medium text-muted uppercase tracking-wide">{% trans "Sessions Today" %}</p>
+      <p class="text-2xl font-bold mt-1 text-slate-800" x-text="stats.sessions_today || 0"></p>
+      <p class="text-xs text-muted mt-1">{% trans 'session(s) scheduled today' %}</p>
+    </div>
+
+    <!-- {% trans "My Attendance Rate" %} -->
+    <div class="bg-white border border-border rounded-lg p-4">
+      <p class="text-xs font-medium text-muted uppercase tracking-wide">{% trans "My Attendance Rate" %}</p>
+      <p class="text-2xl font-bold mt-1" 
+         :class="stats.attendance_rate >= 80 ? 'text-green-600' : stats.attendance_rate >= 60 ? 'text-amber-600' : 'text-red-600'"
+         x-text="stats.attendance_rate + '%'"></p>
+      <p class="text-xs text-muted mt-1">{% trans 'Across all courses this semester' %}</p>
+    </div>
+
+    <!-- {% trans "Total Courses" %} -->
+    <div class="bg-white border border-border rounded-lg p-4">
+      <p class="text-xs font-medium text-muted uppercase tracking-wide">{% trans "Total Courses" %}</p>
+      <p class="text-2xl font-bold text-slate-800 mt-1" x-text="stats.total_courses"></p>
+      <p class="text-xs text-muted mt-1">{% trans 'Enrolled this semester' %}</p>
+    </div>
+
+    <!-- {% trans "At-Risk Courses" %} -->
+    <div class="bg-white border border-border rounded-lg p-4">
+      <p class="text-xs font-medium text-muted uppercase tracking-wide">{% trans "At-Risk Courses" %}</p>
+      <p class="text-2xl font-bold mt-1" 
+         :class="stats.at_risk_courses > 0 ? 'text-red-600' : 'text-green-600'"
+         x-text="stats.at_risk_courses"></p>
+      <p class="text-xs text-muted mt-1">{% trans 'Courses below 75% attendance' %}</p>
+    </div>
+
+  </div>
+
+  <!-- Charts Row - Weekly Attendance Trend + {% trans 'Status Breakdown' %} -->
+  <div x-show="!loading" class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+    
+    <!-- Weekly Attendance Trend Chart (7 days) -->
+    <div class="stat-card lg:col-span-2 animate-in bg-white border border-border rounded-lg p-5">
+      <div class="flex justify-between mb-5">
+        <div>
+          <h3 class="font-heading font-bold text-slate-800">{% trans "This Week's Attendance Trend" %}</h3>
+          <p class="text-xs text-slate-400">Daily attendance rate · Last 14 days</p>
+        </div>
+        <div class="flex gap-2 text-xs">
+          <span class="flex items-center gap-1">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Your Attendance
+          </span>
+          <span class="flex items-center gap-1">
+            <span class="w-2 h-2 rounded-full bg-slate-300"></span> Expected (90%)
+          </span>
+        </div>
+      </div>
+      <div x-show="loadingChart" style="height:320px" class="flex items-center justify-center">
+        <div class="animate-pulse text-slate-400">Loading chart...</div>
+      </div>
+      <!-- Canvas always in DOM so Chart.js can measure it; parent must have explicit height -->
+      <div style="position:relative;height:320px" :style="loadingChart ? 'visibility:hidden;position:absolute;pointer-events:none;width:100%' : 'position:relative;height:320px'">
+        <canvas id="weeklyTrendChart"></canvas>
+      </div>
+    </div>
+
+    <!-- {% trans 'Status Breakdown' %} Doughnut Chart -->
+    <div class="stat-card flex flex-col items-center animate-in bg-white border border-border rounded-lg p-5">
+      <h3 class="font-heading font-bold text-slate-800 mb-4 self-start">{% trans 'Status Breakdown' %}</h3>
+      <p class="text-xs text-slate-400 mb-3">{% trans "Overall attendance summary" %}</p>
+      <div x-show="loadingChart" style="height:220px" class="flex items-center justify-center">
+        <div class="animate-pulse text-slate-400">{% trans "Loading chart..." %}</div>
+      </div>
+      <!-- Canvas always in DOM so Chart.js can measure it -->
+      <div style="position:relative;height:220px;width:100%"
+           :style="loadingChart ? 'visibility:hidden;position:absolute;pointer-events:none;width:100%' : 'position:relative;height:220px;width:100%'">
+        <canvas id="studentDoughnutChart"></canvas>
+      </div>
+      <div class="flex flex-wrap justify-center gap-4 mt-5 text-xs">
+        <div class="flex items-center gap-1.5">
+          <span class="w-3 h-3 rounded-full bg-emerald-500"></span> {% trans "Present" %}
+          <span x-text="statusCounts.present" class="font-semibold"></span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="w-3 h-3 rounded-full bg-red-500"></span> {% trans "Absent" %}
+          <span x-text="statusCounts.absent" class="font-semibold"></span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="w-3 h-3 rounded-full bg-amber-500"></span> {% trans "Late" %}
+          <span x-text="statusCounts.late" class="font-semibold"></span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Per-Course Absence Status Cards -->
+  <div x-show="!loading">
+    <h2 class="text-sm font-semibold text-slate-800 mb-3">{% trans "At-Risk Courses" %}</h2>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <template x-for="course in courses" :key="course.course_id">
+        <div class="bg-white border rounded-lg p-4 transition-colors"
+             :class="cardBorderClasses(course.state)">
+          
+          <div class="flex items-start justify-between gap-3 mb-3">
+            <div class="min-w-0">
+              <p class="text-sm font-semibold text-slate-800 truncate"
+                 x-text="course.course_name"></p>
+              <p class="text-xs text-muted mt-0.5">{% trans "Semester" %} <span x-text="course.semester || '—'"></span></p>
+            </div>
+            <span class="px-2 py-0.5 rounded text-xs font-medium whitespace-nowrap"
+                  :class="stateBadgeClasses(course.state)"
+                  x-text="stateLabel(course.state)"></span>
+          </div>
+
+          <!-- Attendance Rate -->
+          <div class="mb-3">
+            <div class="flex justify-between mb-1">
+              <p class="text-xs text-muted">{% trans "Attendance Rate" %}</p>
+              <p class="text-xs font-semibold" 
+                 :class="course.attendance_rate >= 80 ? 'text-green-600' : course.attendance_rate >= 60 ? 'text-amber-600' : 'text-red-600'"
+                 x-text="course.attendance_rate + '%'"></p>
+            </div>
+            <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full rounded-full transition-all"
+                   :class="course.attendance_rate >= 80 ? 'bg-green-500' : course.attendance_rate >= 60 ? 'bg-amber-500' : 'bg-red-500'"
+                   :style="'width: ' + Math.min(100, course.attendance_rate) + '%'"></div>
+            </div>
+          </div>
+
+          <!-- Counters -->
+          <div class="grid grid-cols-2 gap-3 mb-3">
+            <div>
+              <p class="text-xs text-muted">{% trans "Unjustified Absences" %}</p>
+              <p class="text-base font-semibold"
+                 :class="course.unjustified >= course.max_unjustified ? 'text-rose-600' :
+                        (course.unjustified >= course.max_unjustified - 1 ? 'text-orange-600' : 'text-slate-700')">
+                <span x-text="course.unjustified"></span>
+                <span class="text-xs text-muted font-normal">/ <span x-text="course.max_unjustified"></span></span>
+              </p>
+            </div>
+            <div>
+              <p class="text-xs text-muted">{% trans "Justified Absences" %}</p>
+              <p class="text-base font-semibold"
+                 :class="course.justified >= course.max_justified ? 'text-rose-600' :
+                        (course.justified >= course.max_justified - 1 ? 'text-amber-600' : 'text-slate-700')">
+                <span x-text="course.justified"></span>
+                <span class="text-xs text-muted font-normal">/ <span x-text="course.max_justified"></span></span>
+              </p>
+            </div>
+          </div>
+
+          <!-- Progress bars for absences -->
+          <div class="space-y-1.5">
+            <div>
+              <div class="h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                <div class="h-full rounded-full transition-all"
+                     :class="course.unjustified >= course.max_unjustified ? 'bg-rose-500' :
+                            (course.unjustified >= course.max_unjustified - 1 ? 'bg-orange-500' : 'bg-slate-400')"
+                     :style="'width: ' + Math.min(100, (course.unjustified / course.max_unjustified) * 100) + '%'"></div>
+              </div>
+            </div>
+            <div>
+              <div class="h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                <div class="h-full rounded-full transition-all"
+                     :class="course.justified >= course.max_justified ? 'bg-rose-500' :
+                            (course.justified >= course.max_justified - 1 ? 'bg-amber-500' : 'bg-slate-300')"
+                     :style="'width: ' + Math.min(100, (course.justified / course.max_justified) * 100) + '%'"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Excluded note -->
+          <div x-show="course.is_excluded" class="mt-3 p-2 rounded bg-rose-50">
+            <p class="text-xs text-rose-700">
+              <span x-text="'⚠️ ' + I18N.excludedExam"></span>
+            </p>
+          </div>
+
+          <!-- Warning note -->
+          <div x-show="course.is_warning && !course.is_excluded" class="mt-3 p-2 rounded bg-amber-50">
+            <p class="text-xs text-amber-700">
+              ⚠️ <span x-text="warningMessage(course)"></span>
+            </p>
+          </div>
+
+        </div>
+      </template>
+    </div>
+    
+    <!-- Empty state -->
+    <div x-show="courses.length === 0" class="bg-white border border-border rounded-lg py-12 text-center">
+      <p class="text-sm text-muted">{% trans I18N.noEnrolled %}</p>
+    </div>
+  </div>
+
+</div>
+
+<style>
+  [x-cloak] { display: none !important; }
+</style>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+const CSRF = document.querySelector('meta[name=csrf-token]')?.content || '';
+
+function studentDashboard() {
+  return {
+    loading: true,
+    loadingChart: true,
+    courses: [],
+    stats: {
+      sessions_today: 0,
+      attendance_rate: 0,
+      total_courses: 0,
+      at_risk_courses: 0
+    },
+    statusCounts: {
+      present: 0,
+      absent: 0,
+      late: 0
+    },
+    weeklyTrendData: null,
+    weeklyChart: null,
+    doughnutChart: null,
+    
+    async init() {
+      await this.fetchAllData();
+      // loading and loadingChart are set inside fetchAllData() so charts
+      // render while the outer wrapper is already visible.
+      // Auto-refresh every 30 seconds so justification status changes update in real-time
+      this._pollTimer = setInterval(() => this._silentRefresh(), 30000);
+    },
+
+    _pollTimer: null,
+
+    async _silentRefresh() {
+      // Silently refresh course status and today sessions (the two most time-sensitive)
+      try {
+        await Promise.all([
+          this.fetchCourseStatus(),
+          this.fetchTodaySessions(),
+        ]);
+        this.calculateStats();
+      } catch (_) { /* silent */ }
+    },
+    
+    async fetchAllData() {
+      await Promise.all([
+        this.fetchCourseStatus(),
+        this.fetchWeeklyTrend(),
+        this.fetchTodaySessions(),
+        this.fetchAttendanceStats(),
+      ]);
+      this.calculateStats();
+      // IMPORTANT: loading must go false FIRST so the outer x-show="!loading"
+      // wrapper becomes visible (display:block). Only then can Chart.js
+      // measure the canvas dimensions correctly in the $nextTick callback.
+      this.loading = false;
+      this.loadingChart = false;
+      // Double rAF guarantees the browser finishes painting x-show elements
+      // before Chart.js measures the canvas. $nextTick fires too early.
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        this.renderWeeklyTrendChart();
+        this.renderDoughnutChart();
+      }));
+    },
+    
+    getStudentId() {
+      return {{ user.id }};
+    },
+
+    // TASK 1 FIX: Centralised fetch helper that always sends session cookie
+    // and CSRF token so authenticated API endpoints don't return 403.
+    async apiFetch(url) {
+      const res = await fetch(url, {
+        credentials: 'same-origin',
+        headers: {
+          'Accept': 'application/json',
+          'X-CSRFToken': CSRF,
+        },
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status} at ${url}`);
+      return res.json();
+    },
+    
+    async fetchTodaySessions() {
+      try {
+        const res = await fetch(`/api/attendance/students/${this.getStudentId()}/today-sessions/`, {
+          credentials: 'same-origin',
+          headers: { 'Accept': 'application/json', 'X-CSRFToken': CSRF },
+        });
+        if (!res.ok) throw new Error('Failed to load today sessions');
+        const data = await res.json();
+        this.stats.sessions_today = data.count || 0;
+      } catch(e) {
+        console.error('Today sessions error:', e);
+        this.stats.sessions_today = 0;
+      }
+    },
+    
+    async fetchCourseStatus() {
+      try {
+        const res = await fetch(`/api/attendance/students/${this.getStudentId()}/course-status/`, {
+          credentials: 'same-origin',
+          headers: { 'Accept': 'application/json', 'X-CSRFToken': CSRF },
+        });
+        if (!res.ok) throw new Error('Failed to load course status');
+        this.courses = await res.json();
+        // calculateStats() is called in fetchAllData() after all parallel
+        // fetches complete, so statusCounts is available when we compute
+        // the attendance rate.
+      } catch(e) {
+        console.error('Course status error:', e);
+        this.courses = [];
+      }
+    },
+    
+    async fetchAttendanceStats() {
+      // Dedicated stats API — authoritative source for statusCounts and
+      // attendance_rate. Uses all-time records, never goes stale.
+      try {
+        const res = await fetch(`/api/attendance/students/${this.getStudentId()}/stats/`, {
+          credentials: 'same-origin',
+          headers: { 'Accept': 'application/json', 'X-CSRFToken': CSRF },
+        });
+        if (!res.ok) throw new Error(`Stats API error: ${res.status}`);
+        const data = await res.json();
+        this.statusCounts = {
+          present: data.present || 0,
+          absent:  data.absent  || 0,
+          late:    0,
+        };
+        // Pre-set attendance_rate from the API so it's available even if
+        // calculateStats() hasn't run yet.
+        this.stats.attendance_rate = data.attendance_rate || 0;
+      } catch(e) {
+        console.error('Attendance stats error:', e);
+      }
+    },
+
+    async fetchWeeklyTrend() {
+      // Only used for the line chart — status_counts from this endpoint
+      // are week-scoped and must NOT overwrite the all-time statusCounts
+      // set by fetchAttendanceStats().
+      try {
+        const res = await fetch(`/api/attendance/students/${this.getStudentId()}/weekly-trend/`, {
+          credentials: 'same-origin',
+          headers: { 'Accept': 'application/json', 'X-CSRFToken': CSRF },
+        });
+        if (!res.ok) throw new Error(`Failed to load weekly trend: ${res.status}`);
+        const data = await res.json();
+        this.weeklyTrendData = data;
+      } catch(e) {
+        console.error('Weekly trend error:', e);
+      }
+    },
+
+    calculateStats() {
+      // Computes per-course attendance_rate and top-level KPI stats.
+      //
+      // Per-course attendance_rate uses the absence proxy (absence threshold
+      // approach) since individual course session totals are not returned by
+      // the course-status API.
+      //
+      // Top-level "My Attendance Rate" uses the real formula:
+      //   attendance_rate = (present_records / total_records) × 100
+      // The all-time present/absent totals come from statusCounts, which is
+      // populated by fetchWeeklyTrend() via the /weekly-trend/ API.
+      let atRiskCount = 0;
+
+      this.courses.forEach(course => {
+        const totalAbsences  = (course.unjustified || 0) + (course.justified || 0);
+        const maxAllowed     = (course.max_justified || 5) + (course.max_unjustified || 3);
+        // Clamp to [0, 100] — can't go negative even if absences exceed ceiling.
+        const attendanceRate = Math.min(100, Math.max(0,
+          Math.round(((maxAllowed - totalAbsences) / maxAllowed) * 100)
+        ));
+        course.attendance_rate = attendanceRate;
+
+        if (attendanceRate < 75) atRiskCount++;
+      });
+
+      this.stats.total_courses   = this.courses.length;
+      this.stats.at_risk_courses = atRiskCount;
+
+      // Overall attendance rate = present ÷ total records × 100
+      const totalRecords   = (this.statusCounts.present || 0) + (this.statusCounts.absent || 0);
+      this.stats.attendance_rate = totalRecords > 0
+        ? Math.round((this.statusCounts.present / totalRecords) * 100)
+        : 0;
+    },
+    
+    renderWeeklyTrendChart() {
+      const canvas = document.getElementById('weeklyTrendChart');
+      if (!canvas) return;
+
+      if (!this.weeklyTrendData || !this.weeklyTrendData.days) {
+        console.error('No weekly trend data available');
+        return;
+      }
+
+      const ctx = canvas.getContext('2d');
+      if (this.weeklyChart) { this.weeklyChart.destroy(); }
+
+      const days       = this.weeklyTrendData.days;
+      const attendance = this.weeklyTrendData.attendance;
+      const expected   = this.weeklyTrendData.expected || Array(days.length).fill(90);
+
+      this.weeklyChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: days,
+          datasets: [
+            {
+              label: '{% trans "Attendance" %}',
+              data: attendance,
+              borderColor: '#10b981',
+              backgroundColor: 'rgba(16,185,129,0.1)',
+              borderWidth: 2,
+              tension: 0.3,
+              fill: true,
+              pointRadius: 4,
+              pointBackgroundColor: '#10b981',
+              pointBorderColor: 'white',
+              pointBorderWidth: 2,
+            },
+            {
+              label: '{% trans "Expected" %}',
+              data: expected,
+              borderColor: '#94a3b8',
+              borderDash: [5, 5],
+              borderWidth: 2,
+              tension: 0,
+              pointRadius: 0,
+              fill: false,
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 400 },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#0f172a',
+              callbacks: {
+                label: ctx => ctx.raw === 0
+                  ? `${ctx.dataset.label}: no sessions`
+                  : `${ctx.dataset.label}: ${ctx.raw}%`
+              }
+            }
+          },
+          scales: {
+            y: {
+              min: 0, max: 100,
+              grid: { color: '#e2e8f0' },
+              border: { display: false },
+              ticks: { callback: v => v + '%', font: { size: 11 }, stepSize: 25 },
+            },
+            x: {
+              grid: { display: false },
+              border: { display: false },
+              ticks: { font: { size: 11 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 7 },
+            }
+          }
+        }
+      });
+
+      // Force resize so canvas fills container if it was hidden during init
+      this.weeklyChart.resize();
+    },
+    
+    renderDoughnutChart() {
+      const canvas = document.getElementById('studentDoughnutChart');
+      if (!canvas) return;
+
+      const ctx = canvas.getContext('2d');
+      if (this.doughnutChart) { this.doughnutChart.destroy(); }
+
+      const total   = this.statusCounts.present + this.statusCounts.absent + this.statusCounts.late;
+      const hasData = total > 0;
+
+      this.doughnutChart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: hasData ? [I18N.present, I18N.absent, 'Late'] : ['No data yet'],
+          datasets: [{
+            data: hasData
+              ? [this.statusCounts.present, this.statusCounts.absent, this.statusCounts.late]
+              : [1],
+            backgroundColor: hasData ? ['#10b981', '#ef4444', '#f59e0b'] : ['#e2e8f0'],
+            borderWidth: 0,
+            cutout: '65%',
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 400 },
+          plugins: {
+            legend: {
+              display: true,
+              position: 'bottom',
+              labels: { font: { size: 10 }, usePointStyle: true, pointStyle: 'circle', boxWidth: 8 }
+            },
+            tooltip: {
+              callbacks: {
+                label: ctx => {
+                  if (!hasData) return 'No attendance recorded yet';
+                  const t = ctx.dataset.data.reduce((a, b) => a + b, 0);
+                  return `${ctx.label}: ${ctx.raw} (${Math.round((ctx.raw / t) * 100)}%)`;
+                }
+              }
+            }
+          }
+        }
+      });
+
+      // Force resize so canvas fills container if it was hidden during init
+      this.doughnutChart.resize();
+    },
+    
+    stateLabel(state) {
+      const labels = {
+        'NORMAL': I18N.good,
+        'WARNING_JUSTIFIED': I18N.warning,
+        'WARNING_UNJUSTIFIED': I18N.warning,
+        'EXCLUDED': I18N.excluded
+      };
+      return labels[state] || state;
+    },
+    
+    stateBadgeClasses(state) {
+      const classes = {
+        'EXCLUDED': 'bg-rose-100 text-rose-700',
+        'WARNING_UNJUSTIFIED': 'bg-orange-100 text-orange-700',
+        'WARNING_JUSTIFIED': 'bg-amber-100 text-amber-700',
+        'NORMAL': 'bg-green-100 text-green-700'
+      };
+      return classes[state] || 'bg-slate-100 text-slate-600';
+    },
+    
+    cardBorderClasses(state) {
+      const classes = {
+        'EXCLUDED': 'border-rose-200 bg-rose-50/30',
+        'WARNING_UNJUSTIFIED': 'border-orange-200',
+        'WARNING_JUSTIFIED': 'border-amber-200',
+        'NORMAL': 'border-border'
+      };
+      return classes[state] || 'border-border';
+    },
+    
+    warningMessage(course) {
+      if (course.state === 'WARNING_UNJUSTIFIED') {
+        return `${course.max_unjustified - course.unjustified} more unjustified absence(s) will exclude you from the exam.`;
+      }
+      if (course.state === 'WARNING_JUSTIFIED') {
+        return `${course.max_justified - course.justified} more justified absence(s) will exclude you from the exam.`;
+      }
+      return '';
+    }
+  }
+}
+</script>
+{% endblock %}

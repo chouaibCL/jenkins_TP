@@ -1,0 +1,287 @@
+{% load i18n %}
+{% get_current_language as current_lang %}
+<!DOCTYPE html>
+<html lang="{{ current_lang }}" dir="{% if current_lang == 'ar' %}rtl{% else %}ltr{% endif %}" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% trans "Login" %} — FacultyTracker</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Tajawal:wght@300;400;500;700&display=swap" rel="stylesheet">
+
+  {% load static %}
+  <link rel="stylesheet" href="{% static 'css/dist/styles.css' %}">
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    html[dir="ltr"] body { font-family: 'Inter', sans-serif; }
+    html[dir="rtl"] body { font-family: 'Tajawal', sans-serif; }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      background: #f8fafc;
+    }
+
+    /* Two-panel layout on large screens */
+    .login-shell {
+      display: flex;
+      width: 100%;
+      max-width: 860px;
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0,0,0,.12);
+      min-height: 560px;
+    }
+
+    /* Left brand panel — hidden on mobile */
+    .brand-panel {
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 3rem;
+      background: radial-gradient(circle at 20% 30%, rgba(99,102,241,.2), transparent 60%),
+                  radial-gradient(circle at 80% 70%, rgba(56,189,248,.12), transparent 55%),
+                  #0f172a;
+      color: #fff;
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+    .brand-panel::before {
+      content: '';
+      position: absolute; inset: 0;
+      background-image: radial-gradient(rgba(255,255,255,.04) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+    .brand-logo {
+      display: flex; align-items: center; gap: .75rem; position: relative; z-index: 1;
+    }
+    .brand-icon {
+      width: 2.5rem; height: 2.5rem; border-radius: .5rem;
+      background: #4f46e5; display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .brand-panel h1 {
+      font-size: 1.65rem; font-weight: 700; line-height: 1.25;
+      margin: 0 0 1rem; position: relative; z-index: 1;
+    }
+    .brand-panel p { color: #94a3b8; font-size: .9rem; line-height: 1.6; position: relative; z-index: 1; }
+    .brand-features { list-style: none; margin: 1.5rem 0 0; padding: 0; position: relative; z-index: 1; }
+    .brand-features li { display: flex; align-items: flex-start; gap: .6rem; margin-bottom: .75rem; font-size: .875rem; color: #cbd5e1; }
+    .brand-features li::before { content: '✓'; color: #818cf8; font-weight: 700; flex-shrink: 0; margin-top: .05rem; }
+
+    /* Right form panel */
+    .form-panel {
+      background: #fff; flex: 1; display: flex; flex-direction: column;
+      justify-content: center; padding: 3rem 2.5rem;
+    }
+
+    .form-logo { display: flex; align-items: center; gap: .6rem; margin-bottom: 2rem; }
+    .form-logo-icon {
+      width: 2.25rem; height: 2.25rem; border-radius: .5rem;
+      background: #4f46e5; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+
+    h2.form-title { font-size: 1.4rem; font-weight: 700; color: #0f172a; margin: 0 0 .3rem; }
+    p.form-subtitle { color: #64748b; font-size: .875rem; margin: 0 0 1.5rem; }
+
+    .field { margin-bottom: 1.1rem; }
+    .field label { display: block; font-size: .8rem; font-weight: 600; color: #374151; margin-bottom: .4rem; }
+    .field input {
+      width: 100%; padding: .6rem .85rem;
+      border: 1.5px solid #e2e8f0; border-radius: 8px;
+      font-size: .9rem; font-family: inherit; color: #1e293b;
+      outline: none; transition: border-color .15s, box-shadow .15s;
+      background: #fff;
+    }
+    .field input:focus {
+      border-color: #4f46e5;
+      box-shadow: 0 0 0 3px rgba(79,70,229,.1);
+    }
+    .field .pw-wrap { position: relative; }
+    .field .pw-wrap input { padding-inline-end: 2.5rem; }
+    .field .pw-toggle {
+      position: absolute; inset-inline-end: .65rem; top: 50%;
+      transform: translateY(-50%);
+      background: none; border: none; cursor: pointer; padding: .2rem;
+      color: #94a3b8; font-size: 1rem; line-height: 1;
+    }
+    .field .pw-toggle:hover { color: #4f46e5; }
+
+    .error-box {
+      background: #fef2f2; border: 1px solid #fecaca;
+      border-radius: 8px; padding: .65rem 1rem;
+      font-size: .8rem; color: #b91c1c; margin-bottom: 1rem;
+    }
+
+    .btn-submit {
+      width: 100%; padding: .7rem 1rem;
+      background: #4f46e5; color: #fff; border: none; border-radius: 9px;
+      font-size: .95rem; font-weight: 600; cursor: pointer; font-family: inherit;
+      transition: background .15s; margin-top: .4rem;
+    }
+    .btn-submit:hover { background: #4338ca; }
+
+    /* Language switcher */
+    .lang-row {
+      display: flex; justify-content: center; gap: .5rem; margin-top: 1.5rem;
+    }
+    .lang-btn {
+      padding: .3rem .7rem; border-radius: 6px;
+      border: 1.5px solid #e2e8f0; background: transparent;
+      font-size: .75rem; font-weight: 500; color: #64748b;
+      cursor: pointer; transition: all .15s; font-family: inherit;
+    }
+    .lang-btn:hover { border-color: #4f46e5; color: #4f46e5; }
+    .lang-btn.active { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+
+    @media (min-width: 680px) {
+      .brand-panel { display: flex; }
+      .form-logo { display: none; }       /* logo shown in brand panel on desktop */
+    }
+    @media (max-width: 480px) {
+      .form-panel { padding: 2rem 1.25rem; }
+      .login-shell { border-radius: 12px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="login-shell">
+
+  <!-- Brand panel (desktop only) -->
+  <div class="brand-panel">
+    <div class="brand-logo">
+      <div class="brand-icon">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="white" style="width:1.2rem;height:1.2rem;">
+          <path d="M10.75 16.82A7.462 7.462 0 0115 15.5c.71 0 1.396.098 2.046.282A.75.75 0 0018 15.06v-11a.75.75 0 00-.546-.721A9.006 9.006 0 0015 3a8.963 8.963 0 00-4.25 1.065V16.82zM9.25 4.065A8.963 8.963 0 005 3c-.85 0-1.673.118-2.454.339A.75.75 0 002 4.06v11a.75.75 0 00.954.721A7.506 7.506 0 015 15.5c1.579 0 3.042.487 4.25 1.32V4.065z"/>
+        </svg>
+      </div>
+      <div>
+        <p style="font-size:.95rem;font-weight:700;margin:0;line-height:1;">FacultyTracker</p>
+        <p style="font-size:.7rem;color:#64748b;margin:.15rem 0 0;">Université de Tebessa</p>
+      </div>
+    </div>
+
+    <div>
+      <h1>{% trans "One pane of glass for the academic week." %}</h1>
+      <p>{% trans "Schedules, attendance, and absence justifications — one place for students, teachers, section heads, and the dean's office." %}</p>
+      <ul class="brand-features">
+        <li>{% trans "Live weekly schedule by role — teachers, students, section heads." %}</li>
+        <li>{% trans "Attendance & absence justification with exam-eligibility tracking." %}</li>
+        <li>{% trans "Bulk import of FET XML timetables and student rosters." %}</li>
+      </ul>
+    </div>
+
+    <p style="font-size:.7rem;color:#334155;position:relative;z-index:1;">
+      &copy; {% now "Y" %} Faculté des Sciences — Université de Tebessa
+    </p>
+  </div>
+
+  <!-- Form panel -->
+  <div class="form-panel">
+
+    <!-- Mobile logo -->
+    <div class="form-logo">
+      <div class="form-logo-icon">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="white" style="width:1.1rem;height:1.1rem;">
+          <path d="M10.75 16.82A7.462 7.462 0 0115 15.5c.71 0 1.396.098 2.046.282A.75.75 0 0018 15.06v-11a.75.75 0 00-.546-.721A9.006 9.006 0 0015 3a8.963 8.963 0 00-4.25 1.065V16.82zM9.25 4.065A8.963 8.963 0 005 3c-.85 0-1.673.118-2.454.339A.75.75 0 002 4.06v11a.75.75 0 00.954.721A7.506 7.506 0 015 15.5c1.579 0 3.042.487 4.25 1.32V4.065z"/>
+        </svg>
+      </div>
+      <div>
+        <p style="font-size:.875rem;font-weight:700;margin:0;color:#0f172a;">FacultyTracker</p>
+        <p style="font-size:.7rem;color:#64748b;margin:.1rem 0 0;">Université de Tebessa</p>
+      </div>
+    </div>
+
+    <h2 class="form-title">{% trans "Sign in to your account" %}</h2>
+    <p class="form-subtitle">{% trans "Use the credentials issued by your department." %}</p>
+
+    {% if form.errors or form.non_field_errors %}
+    <div class="error-box">
+      {% if form.non_field_errors %}
+        {{ form.non_field_errors|join:" " }}
+      {% else %}
+        {% trans "Username and password do not match an active account." %}
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {% if messages %}
+      {% for message in messages %}
+      <div class="error-box" style="background:#fffbeb;border-color:#fde68a;color:#92400e;">{{ message }}</div>
+      {% endfor %}
+    {% endif %}
+
+    <form method="post">
+      {% csrf_token %}
+
+      <div class="field">
+        <label for="id_username">{% trans "Username" %}</label>
+        <input type="text" name="username" id="id_username"
+               required autofocus autocomplete="username"
+               placeholder="{% trans 'Enter your username' %}">
+      </div>
+
+      <div class="field">
+        <label for="id_password">{% trans "Password" %}</label>
+        <div class="pw-wrap">
+          <input type="password" name="password" id="id_password"
+                 required autocomplete="current-password"
+                 placeholder="••••••••">
+          <button type="button" class="pw-toggle" onclick="togglePw()" title="{% trans 'Show/hide password' %}">
+            <span id="eye-icon">👁</span>
+          </button>
+        </div>
+      </div>
+
+      {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+
+      <button type="submit" class="btn-submit">{% trans "Login" %}</button>
+    </form>
+
+    <!-- Language switcher -->
+    {% with full_path=request.get_full_path %}
+    <form action="{% url 'set_language' %}" method="post" style="display:contents;">
+      {% csrf_token %}
+      {% with ar_prefix="/ar/" %}
+      <input type="hidden" name="next"
+             value="{% if full_path|slice:':4' == ar_prefix %}/{{ full_path|slice:'4:' }}{% else %}{{ full_path }}{% endif %}">
+      {% endwith %}
+      <div class="lang-row">
+        <button type="submit" name="language" value="en"
+                class="lang-btn {% if current_lang == 'en' %}active{% endif %}">
+          🇬🇧 English
+        </button>
+        <button type="submit" name="language" value="ar"
+                class="lang-btn {% if current_lang == 'ar' %}active{% endif %}">
+          🇩🇿 العربية
+        </button>
+      </div>
+    </form>
+    {% endwith %}
+
+    <p style="font-size:.75rem;color:#94a3b8;text-align:center;margin-top:1.5rem;">
+      {% trans "Forgot your credentials? Contact your department head." %}
+    </p>
+  </div>
+
+</div>
+
+<script>
+function togglePw() {
+  const inp = document.getElementById('id_password');
+  const ico = document.getElementById('eye-icon');
+  if (inp.type === 'password') { inp.type = 'text'; ico.textContent = '🙈'; }
+  else { inp.type = 'password'; ico.textContent = '👁'; }
+}
+</script>
+</body>
+</html>

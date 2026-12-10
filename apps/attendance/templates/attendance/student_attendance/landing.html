@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Student Attendance" %}{% endblock %}
+{% block page_title %}{% trans "Student Attendance" %}{% endblock %}
+{% block nav_student_attendance %}active{% endblock %}
+
+{% block extra_head %}
+<style>
+  .att-hero {
+    background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+    border-radius: 16px;
+    padding: 2rem 2.5rem;
+    color: #fff;
+    margin-bottom: 2rem;
+  }
+  .att-hero h2 { font-size: 1.4rem; font-weight: 700; margin: 0 0 .4rem; }
+  .att-hero p  { margin: 0; opacity: .85; font-size: .9rem; }
+
+  .course-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 1rem;
+  }
+  .course-card {
+    background: #fff;
+    border: 1.5px solid var(--color-border, #e2e8f0);
+    border-radius: 12px;
+    padding: 1.25rem 1.5rem;
+    text-decoration: none;
+    color: inherit;
+    transition: border-color .15s, box-shadow .15s, transform .1s;
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+  }
+  .course-card:hover {
+    border-color: #6366f1;
+    box-shadow: 0 4px 16px rgba(99,102,241,.12);
+    transform: translateY(-2px);
+  }
+  .course-card .course-name {
+    font-size: 1rem;
+    font-weight: 600;
+    color: #1e293b;
+    line-height: 1.3;
+  }
+  .course-card .course-meta {
+    font-size: .78rem;
+    color: #64748b;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+    align-items: center;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 9px;
+    border-radius: 99px;
+    font-size: .7rem;
+    font-weight: 600;
+    letter-spacing: .02em;
+  }
+  .pill-indigo { background: #eef2ff; color: #4338ca; }
+  .pill-violet { background: #f5f3ff; color: #7c3aed; }
+  .pill-slate  { background: #f1f5f9; color: #475569; }
+  .pill-amber  { background: #fffbeb; color: #b45309; }
+
+  .empty-state {
+    text-align: center;
+    padding: 4rem 2rem;
+    color: #94a3b8;
+  }
+  .empty-state svg { width: 3rem; height: 3rem; margin-bottom: 1rem; opacity: .4; }
+  .empty-state p   { font-size: .95rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="max-width:1100px;margin:0 auto;padding:1.5rem 1rem;">
+
+  <!-- Hero -->
+  <div class="att-hero">
+    <h2>{% trans "Student Attendance" %}</h2>
+    <p>{% trans "Select a course to view and record student absences for your groups." %}</p>
+  </div>
+
+  <!-- Messages -->
+  {% if messages %}
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags }} alert-dismissible fade show mb-3" role="alert">
+      {{ message }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    {% endfor %}
+  {% endif %}
+
+  <!-- Course grid -->
+  {% if courses %}
+  <h3 style="font-size:.8rem;font-weight:700;color:#94a3b8;letter-spacing:.08em;text-transform:uppercase;margin-bottom:.75rem;">
+    {% trans "Your Courses" %} &mdash; {{ courses|length }} {% trans "total" %}
+  </h3>
+  <div class="course-grid">
+    {% for course in courses %}
+    <a href="{% url 'attendance:student_attendance_sections' course_id=course.pk %}"
+       class="course-card">
+      <div class="course-name">{{ course.name }}</div>
+      <div class="course-meta">
+        <span class="pill pill-indigo">{{ course.level.code }}</span>
+        {% if course.specialty %}
+          <span class="pill pill-violet">{{ course.specialty.name }}</span>
+        {% endif %}
+        <span class="pill pill-slate">S{{ course.semester }}</span>
+        {% if course.has_td %}<span class="pill pill-amber">TD</span>{% endif %}
+        {% if course.has_tp %}<span class="pill pill-amber">TP</span>{% endif %}
+      </div>
+      <div style="margin-top:.25rem;display:flex;align-items:center;gap:.4rem;color:#6366f1;font-size:.8rem;font-weight:500;">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:1rem;height:1rem;"><path stroke-linecap="round" stroke-linejoin="round" d="M17.25 8.25L21 12m0 0l-3.75 3.75M21 12H3"/></svg>
+        {% trans "View Groups" %}
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+
+  {% else %}
+  <div class="empty-state">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25"/>
+    </svg>
+    <p>{% trans "You have no courses assigned yet. Contact your department head." %}</p>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}

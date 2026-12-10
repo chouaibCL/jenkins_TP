@@ -1,0 +1,597 @@
+{% load i18n %}
+{% get_current_language as LANGUAGE_CODE %}
+<!DOCTYPE html>
+<html lang="{{ LANGUAGE_CODE }}" dir="{% if LANGUAGE_CODE == 'ar' %}rtl{% else %}ltr{% endif %}" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}FacultyTracker{% endblock %} — FacultyTracker</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Tajawal:wght@300;400;500;700&display=swap" rel="stylesheet">
+
+  {% load static %}
+  <link rel="stylesheet" href="{% static 'css/dist/styles.css' %}">
+
+  <style>
+    :root {
+      --color-primary:       #4f46e5;
+      --color-primary-hover: #4338ca;
+      --color-sidebar:       #0f172a;
+      --color-surface:       #f8fafc;
+      --color-muted:         #64748b;
+      --color-border:        #e2e8f0;
+      --color-danger:        #ef4444;
+      --color-success:       #22c55e;
+      --color-warning:       #f59e0b;
+      --sidebar-w:           16rem;
+      --topbar-h:            4rem;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { height: 100%; }
+    html[dir="ltr"] body { font-family: 'Inter', sans-serif; }
+    html[dir="rtl"] body { font-family: 'Tajawal', sans-serif; }
+    body { background: var(--color-surface); color: #1e293b; margin: 0; }
+
+    .app-shell { display: flex; height: 100%; }
+
+    /* Sidebar */
+    #sidebar {
+      position: fixed; top: 0; inset-inline-start: 0;
+      width: var(--sidebar-w); height: 100vh;
+      background: var(--color-sidebar);
+      display: flex; flex-direction: column;
+      overflow: hidden;
+      z-index: 300;
+      border-inline-end: 1px solid rgba(255,255,255,0.06);
+      transition: transform .3s ease;
+    }
+
+    /* Main column */
+    #main-col {
+      display: flex; flex-direction: column; flex: 1; min-width: 0;
+      overflow: hidden;
+      margin-inline-start: var(--sidebar-w);
+    }
+
+    /* Topbar */
+    #topbar {
+      position: fixed; top: 0;
+      inset-inline-start: var(--sidebar-w); inset-inline-end: 0;
+      height: var(--topbar-h);
+      background: #fff; border-bottom: 1px solid var(--color-border);
+      display: flex; align-items: center; padding: 0 1.5rem; gap: 1rem;
+      z-index: 200;
+      transition: inset-inline-start .3s ease;
+    }
+    #sidebar-toggle {
+      display: none; background: none; border: none; padding: .35rem;
+      border-radius: 6px; color: var(--color-muted); cursor: pointer;
+      align-items: center; justify-content: center;
+    }
+    #sidebar-toggle:hover { background: var(--color-surface); color: #1e293b; }
+    .topbar-title { font-size: .875rem; font-weight: 600; color: #1e293b; flex: 1; min-width: 0; }
+
+    /* Language switcher */
+    .lang-switcher { display: flex; align-items: center; gap: .35rem; }
+    .lang-btn {
+      display: inline-flex; align-items: center; gap: .3rem;
+      padding: .3rem .65rem; border-radius: 6px;
+      border: 1.5px solid var(--color-border); background: transparent;
+      font-size: .75rem; font-weight: 500; color: var(--color-muted);
+      cursor: pointer; transition: all .15s; font-family: inherit; text-decoration: none;
+    }
+    .lang-btn:hover  { border-color: var(--color-primary); color: var(--color-primary); }
+    .lang-btn.active { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+
+    .user-avatar {
+      width: 32px; height: 32px; border-radius: 50%;
+      background: var(--color-primary); color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 600; font-size: .8rem; flex-shrink: 0;
+    }
+
+    /* Page content */
+    #page-content { flex: 1; overflow-y: auto; padding-top: var(--topbar-h); }
+    #page-inner { max-width: 72rem; margin: 0 auto; padding: 1.5rem; }
+
+    /* Overlay */
+    #sidebar-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,.45); z-index: 299;
+    }
+
+    /* Sidebar nav */
+    .sidebar-link {
+      display: flex; align-items: center; gap: .625rem;
+      padding: .5rem .625rem; border-radius: .375rem;
+      font-size: .875rem; font-weight: 500; color: #94a3b8;
+      text-decoration: none; transition: color .15s, background .15s;
+      border-inline-start: 2px solid transparent;
+    }
+    .sidebar-link:hover { color: #e2e8f0; background: rgba(255,255,255,0.06); }
+    .sidebar-link.active { color: #e2e8f0; background: rgba(79,70,229,0.15); border-inline-start-color: #4f46e5; }
+    .sidebar-section-label {
+      padding: 1rem .5rem .375rem; font-size: .68rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: .08em; color: #334155;
+    }
+    html[dir="rtl"] .sidebar-section-label {
+      text-transform: none; letter-spacing: 0; font-size: .75rem;
+    }
+
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: 2px; }
+
+    html[dir="rtl"] .icon-dir { transform: scaleX(-1); }
+
+    /* ── RTL / Arabic typography improvements ── */
+    html[dir="rtl"] {
+      /* Use Arabic numerals */
+      font-feature-settings: "lnum" 1;
+    }
+    /* Tajawal needs slightly more line-height for readability */
+    html[dir="rtl"] body { line-height: 1.7; }
+
+    /* Suppress LTR-only spacing utilities that look wrong in RTL */
+    html[dir="rtl"] .tracking-wide { letter-spacing: 0; }
+    html[dir="rtl"] .uppercase     { text-transform: none; }
+
+    /* Flip chevrons / directional icons globally */
+    html[dir="rtl"] .icon-chevron { transform: scaleX(-1); }
+
+    /* Mobile */
+    @media (max-width: 991px) {
+      #sidebar-toggle { display: flex; }
+      #sidebar { transform: translateX(-100%); width: 280px; }
+      html[dir="rtl"] #sidebar { transform: translateX(100%); }
+      #sidebar.open   { transform: translateX(0); box-shadow: 4px 0 20px rgba(0,0,0,.25); }
+      html[dir="rtl"] #sidebar.open { transform: translateX(0); }
+      #topbar { inset-inline-start: 0; }
+      #main-col { margin-inline-start: 0; }
+      #page-inner { padding: 1rem; }
+      #sidebar-overlay.active { display: block; }
+      .lang-label { display: none; }
+      .lang-btn { padding: .3rem .4rem; }
+    }
+    @media (max-width: 480px) {
+      #topbar { padding: 0 .75rem; gap: .5rem; }
+      .topbar-title { font-size: .8rem; }
+      #page-inner { padding: .75rem; }
+    }
+
+    [x-cloak] { display: none !important; }
+
+    /* Logout button in topbar — mobile only */
+    .mobile-logout-form { display: none; }
+    @media (max-width: 991px) {
+      .mobile-logout-form { display: block; }
+    }
+  </style>
+
+  <!-- ═══════════════════════════════════════════════
+       Global i18n object — all JS/Alpine strings
+       Values rendered server-side by Django trans tags
+  ═══════════════════════════════════════════════ -->
+  <script>
+    window.I18N = {
+      // Page locale — used by JS date formatting
+      locale: "{{ LANGUAGE_CODE }}" === "ar" ? "ar-DZ" : "en-GB",
+      normal:           "{% trans 'Normal' %}",
+      warning:          "{% trans 'Warning' %}",
+      critical:         "{% trans 'Critical' %}",
+      excluded:         "{% trans 'Excluded' %}",
+      good:             "{% trans 'Good' %}",
+      present:          "{% trans 'Present' %}",
+      absent:           "{% trans 'Absent' %}",
+      recorded:         "{% trans 'Recorded' %}",
+      inProgress:       "{% trans 'In Progress' %}",
+      upcoming:         "{% trans 'Upcoming' %}",
+      pending:          "{% trans 'Pending' %}",
+      approved:         "{% trans 'Approved' %}",
+      rejected:         "{% trans 'Rejected' %}",
+      active:           "{% trans 'Active' %}",
+      inactive:         "{% trans 'Inactive' %}",
+      submitted:        "{% trans 'Submitted' %}",
+      // Justification kinds
+      medical:          "{% trans 'Medical' %}",
+      administrative:   "{% trans 'Administrative' %}",
+      family:           "{% trans 'Family' %}",
+      other:            "{% trans 'Other' %}",
+      // Common actions
+      cancel:           "{% trans 'Cancel' %}",
+      confirm:          "{% trans 'Confirm' %}",
+      dialog:           "{% trans 'Dialog' %}",
+      save:             "{% trans 'Save Changes' %}",
+      delete:           "{% trans 'Delete' %}",
+      approve:          "{% trans 'Approve' %}",
+      reject:           "{% trans 'Reject' %}",
+      previous:         "{% trans 'Previous' %}",
+      next:             "{% trans 'Next' %}",
+      // Common phrases
+      noData:           "{% trans 'No data available.' %}",
+      noPeriod:         "{% trans 'No data for this period.' %}",
+      loading:          "{% trans 'Loading your week…' %}",
+      allStudentsOk:    "{% trans 'All students on track' %}",
+      noSessionsToday:  "{% trans 'No sessions today' %}",
+      noSessionsWeek:   "{% trans 'No sessions this week.' %}",
+      noRecurring:      "{% trans 'No recurring schedule.' %}",
+      thisWeek:         "{% trans 'This week' %}",
+      // Attendance
+      submitLock:       "{% trans 'Submit & Lock' %}",
+      sessionLocked:    "{% trans 'This session is locked.' %}",
+      attendanceOk:     "{% trans 'Attendance submitted' %}",
+      submitFailed:     "{% trans 'Submission failed' %}",
+      // Student status
+      warningJustified:   "{% trans 'Warning · justified' %}",
+      warningUnjustified: "{% trans 'Warning · unjustified' %}",
+      excludedExam:       "{% trans 'Excluded from final exam' %}",
+      noEnrolled:         "{% trans 'No enrolled courses.' %}",
+      // Justification queue
+      noPending:        "{% trans 'No pending justifications.' %}",
+      justApproved:     "{% trans 'Justification approved' %}",
+      justRejected:     "{% trans 'Justification rejected' %}",
+      reviewFailed:     "{% trans 'Review failed' %}",
+      none:             "{% trans 'none' %}",
+      // Analytics
+      below75:          "{% trans 'Below 75% threshold' %}",
+      acrossSections:   "{% trans 'Across all sections' %}",
+      acrossSessions:   "{% trans 'Across all sessions' %}",
+      needAttention:    "{% trans 'Need attention' %}",
+      // Day labels (server rendered once, JS reads them back)
+      today:            "{% trans 'Today' %}",
+      // Schedule
+      calendarWeek:     "{% trans 'Calendar week' %}",
+      weeklyPattern:    "{% trans 'Weekly pattern' %}",
+    };
+  </script>
+  {% block i18n_extra %}{% endblock %}
+
+
+  {% block extra_head %}{% endblock %}
+</head>
+
+<body>
+<div class="app-shell">
+
+  <div id="sidebar-overlay" onclick="closeSidebar()"></div>
+
+  <!-- SIDEBAR -->
+  <aside id="sidebar" role="navigation" aria-label="{% trans 'Main navigation' %}">
+
+    <div style="display:flex;align-items:center;height:4rem;padding:0 1.25rem;border-bottom:1px solid rgba(255,255,255,0.08);gap:.625rem;">
+      <div style="width:1.75rem;height:1.75rem;border-radius:.375rem;background:#4f46e5;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="white" style="width:1rem;height:1rem;">
+          <path d="M10.75 16.82A7.462 7.462 0 0115 15.5c.71 0 1.396.098 2.046.282A.75.75 0 0018 15.06v-11a.75.75 0 00-.546-.721A9.006 9.006 0 0015 3a8.963 8.963 0 00-4.25 1.065V16.82zM9.25 4.065A8.963 8.963 0 005 3c-.85 0-1.673.118-2.454.339A.75.75 0 002 4.06v11a.75.75 0 00.954.721A7.506 7.506 0 015 15.5c1.579 0 3.042.487 4.25 1.32V4.065z"/>
+        </svg>
+      </div>
+      <div>
+        <span style="color:#fff;font-size:.875rem;font-weight:600;line-height:1;">FacultyTracker</span>
+        <p style="color:#475569;font-size:.7rem;margin:.2rem 0 0;">Université de Tebessa</p>
+      </div>
+    </div>
+
+    <nav style="flex:1;overflow-y:auto;overflow-x:hidden;padding:1rem .75rem;display:flex;flex-direction:column;gap:1.5rem;min-height:0;">
+
+      {% if user.is_authenticated %}
+      <div>
+        <p class="sidebar-section-label">{% trans "Main" %}</p>
+        <ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.125rem;">
+          {% if user.is_student or user.is_teacher %}
+          <li>
+            <a href="{% url 'analytics:teacher_dashboard' %}" class="sidebar-link {% block nav_dashboard %}{% endblock %}">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:1.25rem;height:1.25rem;flex-shrink:0;"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z"/></svg>
+              <span>{% trans "Dashboard" %}</span>
+            </a>
+          </li>
+          <li>
+            <a href="{% url 'scheduling:my_week' %}" class="sidebar-link {% block nav_scheduling %}{% endblock %}">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:1.25rem;height:1.25rem;flex-shrink:0;"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"/></svg>
+              <span>{% trans "My Schedule" %}</span>
+            </a>
+          </li>
+          {% endif %}
+
+          <!-- MY JUSTIFICATIONS (Student & Teacher unified) -->
+          {% if user.is_student or user.is_teacher %}
+          <li>
+            <a href="{% url 'attendance:my_justifications' %}" class="sidebar-link {% block nav_my_justifications %}{% endblock %}">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:1.25rem;height:1.25rem;flex-shrink:0;"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 6.75h.007m-.007 3.75h.007m-.007 3.75h.007M9 16.5v.75m3-3v3M15 12v5.25m-9.375-9h.007a.375.375 0 01.375.375v.007a.375.375 0 01-.375.375h-.007A.375.375 0 016 13.125v-.007a.375.375 0 01.375-.375h.007zM9 12v.75m3-3v3M15 9v.75m-9.375 7.5h13.5A2.625 2.625 0 0021 18.375V11.25c0-4.97-4.03-9-9-9a9 9 0 00-9 9v7.125A2.625 2.625 0 005.625 21z"/></svg>
+              <span>{% trans "My Justifications" %}</span>
+            </a>
+          </li>
+          {% endif %}
+          
+          {% if user.is_student %}
+          <li>
+            <a href="{% url 'attendance:my_status' %}" class="sidebar-link {% block nav_attendance %}{% endblock %}">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:1.25rem;height:1.25rem;flex-shrink:0;"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              <span>{% trans "Attendance" %}</span>
+            </a>
+          </li>
+          <li>
+            <a href="{% url 'attendance:qr_scan' %}" class="sidebar-link {% block nav_qr_scan %}{% endblock %}">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:1.25rem;height:1.25rem;flex-shrink:0;"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5zM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5zM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0113.5 9.375v-4.5z"/></svg>
+              <span>{% trans "Scan Attendance" %}</span>
+            </a>
+          </li>
+          <li>
+            <a href="{% url 'academics:student_tasks' %}" class="sidebar-link {% if request.resolver_match.url_name == 'student_tasks' %}active{% endif %}">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:1.25rem;height:1.25rem;flex-shrink:0;"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+              <span>{% trans "My Tasks" %}</span>
+            </a>
+          </li>
+          {% endif %}
+          
+          {% if user.is_teacher %}
+          <li>
+            <a href="{% url 'attendance:student_attendance' %}" class="sidebar-link {% block nav_student_attendance %}{% endblock %}">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:1.25rem;height:1.25rem;flex-shrink:0;"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25zM6.75 12h.008v.008H6.75V12zm0 3h.008v.008H6.75V15zm0 3h.008v.008H6.75V18z"/></svg>
+              <span>{% trans "Student Attendance" %}</span>
+            </a>
+          </li>
+          <li>
+            <a href="{% url 'attendance:qr_attendance' %}" class="sidebar-link {% block nav_qr_attendance %}{% endblock %}">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:1.25rem;height:1.25rem;flex-shrink:0;"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5zM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5zM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0113.5 9.375v-4.5z"/></svg>
+              <span>{% trans "QR Code Attendance" %}</span>
+            </a>
+          </li>
+          <li>
+            <a href="{% url 'academics:teacher_tasks' %}" class="sidebar-link {% if request.resolver_match.url_name == 'teacher_tasks' %}active{% endif %}">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:1.25rem;height:1.25rem;flex-shrink:0;"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
+              <span>{% trans "Tasks & Marks" %}</span>
+            </a>
+          </li>
+          {% endif %}
+        </ul>
+      </div>
+      {% endif %}
+
+      {% if user.role == 'DEPT_HEAD' or user.role == 'ADMIN' %}
+      <div>
+        <p class="sidebar-section-label">{% trans "Management" %}</p>
+        <ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.125rem;">
+          <li>
+            <a href="{% url 'accounts:users_list' %}" class="sidebar-link {% block nav_users %}{% endblock %}">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:1.25rem;height:1.25rem;flex-shrink:0;"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"/></svg>
+              <span>{% trans "Users" %}</span>
+            </a>
+          </li>
+          <li>
+            <a href="{% url 'academics:courses_list' %}" class="sidebar-link {% block nav_courses %}{% endblock %}">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:1.25rem;height:1.25rem;flex-shrink:0;"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0118 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25"/></svg>
+              <span>{% trans "Courses" %}</span>
+            </a>
+          </li>
+          <li>
+            <a href="{% url 'scheduling:track_week' %}" class="sidebar-link">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:1.25rem;height:1.25rem;flex-shrink:0;"><path stroke-linecap="round" stroke-linejoin="round" d="M3.375 19.5h17.25m-17.25 0a1.125 1.125 0 01-1.125-1.125M3.375 19.5h1.5C5.496 19.5 6 18.996 6 18.375m-3.75 0V5.625m0 12.75v-1.5c0-.621.504-1.125 1.125-1.125m18.375 2.625V5.625m0 12.75c0 .621-.504 1.125-1.125 1.125m1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125m0 3.75h-1.5A1.125 1.125 0 0118 18.375M20.625 4.5H3.375m17.25 0c.621 0 1.125.504 1.125 1.125M20.625 4.5h-1.5C18.504 4.5 18 5.004 18 5.625m3.75 0v1.5c0 .621-.504 1.125-1.125 1.125M3.375 4.5c-.621 0-1.125.504-1.125 1.125M3.375 4.5h1.5C5.496 4.5 6 5.004 6 5.625m-3.75 0v1.5c0 .621.504 1.125 1.125 1.125m0 0h1.5m-1.5 0c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125m1.5-3.75C5.496 8.25 6 8.754 6 9.375v1.5m0-5.25v5.25m0-5.25C6 5.004 6.504 4.5 7.125 4.5h9.75c.621 0 1.125.504 1.125 1.125m1.125 2.625h1.5m-1.5 0A1.125 1.125 0 0118 7.125v1.5m1.125-1.125c.621 0 1.125.504 1.125 1.125v1.5c0 .621-.504 1.125-1.125 1.125M18 5.625v5.25M7.125 12h9.75m-9.75 0A1.125 1.125 0 016 10.875M7.125 12C6.504 12 6 12.504 6 13.125m0-2.25C6 11.496 5.496 12 4.875 12M18 10.875c0 .621-.504 1.125-1.125 1.125M18 10.875c0 .621.504 1.125 1.125 1.125v1.5c0 .621-.504 1.125-1.125 1.125m-9.75 0h9.75"/></svg>
+              <span>{% trans "Timetable" %}</span>
+            </a>
+          </li>
+          {% if user.role == 'DEPT_HEAD' %}
+          <li>
+            <a href="{% url 'attendance:justification_queue' %}" class="sidebar-link {% block nav_justifications %}{% endblock %}">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:1.25rem;height:1.25rem;flex-shrink:0;"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25M9 16.5v.75m3-3v3M15 12v5.25M5.625 21h12.75A2.625 2.625 0 0021 18.375V11.25c0-4.97-4.03-9-9-9a9 9 0 00-9 9v7.125A2.625 2.625 0 005.625 21z"/></svg>
+              <span>{% trans "Justifications" %}</span>
+            </a>
+          </li>
+          <li>
+            <a href="{% url 'attendance:dept_head_teacher_absences' %}" class="sidebar-link {% block nav_teacher_absences %}{% endblock %}">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:1.25rem;height:1.25rem;flex-shrink:0;"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632zM9 12.75l2.25 2.25 4.5-4.5"/></svg>
+              <span>{% trans "Teacher Absences" %}</span>
+            </a>
+          </li>
+          {% endif %}
+          <li>
+            <a href="{% url 'analytics:analytics_dashboard' %}" class="sidebar-link {% block nav_analytics %}{% endblock %}">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:1.25rem;height:1.25rem;flex-shrink:0;"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"/></svg>
+              <span>{% trans "Analytics" %}</span>
+            </a>
+          </li>
+          {% if user.role == 'DEPT_HEAD' or user.role == 'ADMIN' %}
+          <li>
+            <a href="{% url 'ingestion:upload_chooser' %}" class="sidebar-link {% block nav_ingestion %}{% endblock %}">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:1.25rem;height:1.25rem;flex-shrink:0;"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/></svg>
+              <span>{% trans "Data Ingestion" %}</span>
+            </a>
+          </li>
+          {% endif %}
+        </ul>
+      </div>
+      {% endif %}
+
+      {% if user.role == 'ADMIN' %}
+      <div>
+        <p class="sidebar-section-label">{% trans "Employees" %}</p>
+        <ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.125rem;">
+          <li>
+            <a href="{% url 'employees:admin_dashboard' %}" class="sidebar-link {% block nav_employees %}{% endblock %}">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:1.25rem;height:1.25rem;flex-shrink:0;"><path stroke-linecap="round" stroke-linejoin="round" d="M15 9h3.75M15 12h3.75M15 15h3.75M4.5 19.5h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5zm6-10.125a1.875 1.875 0 11-3.75 0 1.875 1.875 0 013.75 0zm1.294 6.336a6.721 6.721 0 01-3.17.789 6.721 6.721 0 01-3.168-.789 3.376 3.376 0 016.338 0z"/></svg>
+              <span>{% trans "Attendance" %}</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+      {% endif %}
+
+      {% if user.role == 'EMPLOYEE' %}
+      <div>
+        <p class="sidebar-section-label">{% trans "My Work" %}</p>
+        <ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.125rem;">
+          <li>
+            <a href="{% url 'employees:self_dashboard' %}" class="sidebar-link {% block nav_my_attendance %}{% endblock %}">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:1.25rem;height:1.25rem;flex-shrink:0;"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              <span>{% trans "My Attendance" %}</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+      {% endif %}
+
+    </nav>
+
+    <!-- ════════════════════════════════════════════════════════════
+     SIDEBAR FOOTER — replace the existing "Sidebar footer" block
+     in templates/base.html with this snippet.
+     ════════════════════════════════════════════════════════════ -->
+
+    <!-- Sidebar footer -->
+    <div style="padding:.75rem;border-top:1px solid rgba(255,255,255,0.08);">
+      <div style="display:flex;align-items:center;gap:.75rem;padding:.5rem;border-radius:.5rem;background:rgba(255,255,255,0.04);">
+
+        <!-- ── Clickable profile area ─────────────────────────────────── -->
+        <a href="{% url 'accounts:profile' %}"
+           title="{% trans 'View profile' %}"
+           style="display:flex;align-items:center;gap:.75rem;min-width:0;flex:1;text-decoration:none;
+                  border-radius:.375rem;transition:background .15s;padding:.1rem .2rem;margin:-.1rem -.2rem;"
+           onmouseover="this.style.background='rgba(255,255,255,0.07)'"
+           onmouseout="this.style.background='transparent'">
+
+          <!-- Avatar circle -->
+          <div style="width:2rem;height:2rem;border-radius:50%;background:#4f46e5;
+                      display:flex;align-items:center;justify-content:center;
+                      color:#fff;font-size:.75rem;font-weight:600;flex-shrink:0;">
+            {{ user.first_name|first|upper }}{{ user.last_name|first|upper }}
+          </div>
+
+          <!-- Name + role -->
+          <div style="min-width:0;flex:1;">
+            <p style="color:#fff;font-size:.8rem;font-weight:500;margin:0;
+                      overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+              {{ user.get_full_name }}
+            </p>
+            <p style="color:#475569;font-size:.7rem;margin:.15rem 0 0;
+                      overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+              {{ user.get_role_display|default:"Staff" }}
+            </p>
+          </div>
+        </a>
+        <!-- ── end clickable area ─────────────────────────────────────── -->
+
+        <!-- Logout button (unchanged) -->
+        <form method="post" action="{% url 'logout' %}" style="flex-shrink:0;">
+          {% csrf_token %}
+          <button type="submit" title="{% trans 'Logout' %}"
+                  style="padding:.5rem;border-radius:.375rem;background:none;border:none;
+                         cursor:pointer;color:#475569;min-width:2.25rem;min-height:2.25rem;
+                         display:flex;align-items:center;justify-content:center;" class="icon-dir">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+                 stroke-width="1.5" stroke="currentColor" style="width:1rem;height:1rem;display:block;">
+              <path stroke-linecap="round" stroke-linejoin="round"
+                    d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75"/>
+            </svg>
+          </button>
+        </form>
+
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- MAIN COLUMN -->
+  <div id="main-col">
+
+    <header id="topbar" role="banner">
+      <button id="sidebar-toggle" onclick="toggleSidebar()" aria-label="{% trans 'Toggle navigation' %}">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:1.4rem;height:1.4rem;">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"/>
+        </svg>
+      </button>
+
+      <div class="topbar-title">
+        {% block page_title_nav %}{% block page_title %}{% endblock %}{% endblock %}
+      </div>
+
+      <!-- Language switcher -->
+      <div class="lang-switcher" role="navigation" aria-label="{% trans 'Language selection' %}">
+        {% get_current_language as current_lang %}
+        {# Strip the active language prefix (/ar/...) from the next URL so   #}
+        {# set_language redirects to the bare path and LocaleMiddleware picks  #}
+        {# up the newly chosen language instead of the old prefix.             #}
+        {% get_available_languages as LANGUAGES_LIST %}
+        {% with full_path=request.get_full_path %}
+        <form action="{% url 'set_language' %}" method="post" style="display:contents;">
+          {% csrf_token %}
+          {# Build a prefix-stripped next path in a template variable #}
+          {% with ar_prefix="/ar/" %}
+          <input type="hidden" name="next"
+                 value="{% if full_path|slice:':4' == ar_prefix %}/{{ full_path|slice:'4:' }}{% else %}{{ full_path }}{% endif %}">
+          {% endwith %}
+          <button type="submit" name="language" value="en"
+                  class="lang-btn {% if current_lang == 'en' %}active{% endif %}">
+            🇬🇧 <span class="lang-label">EN</span>
+          </button>
+          <button type="submit" name="language" value="ar"
+                  class="lang-btn {% if current_lang == 'ar' %}active{% endif %}">
+            🇩🇿 <span class="lang-label">عر</span>
+          </button>
+        </form>
+        {% endwith %}
+      </div>
+
+      <div style="width:1px;height:1.25rem;background:var(--color-border);flex-shrink:0;"></div>
+
+      {% if user.is_authenticated %}
+      <div style="display:flex;align-items:center;gap:.75rem;">
+        {% if user.is_admin_user or user.is_superuser %}
+          <span style="padding:.15rem .5rem;border-radius:.25rem;font-size:.7rem;font-weight:500;background:#f1f5f9;color:#64748b;">{% trans "Admin" %}</span>
+        {% elif user.is_dept_head %}
+          <span style="padding:.15rem .5rem;border-radius:.25rem;font-size:.7rem;font-weight:500;background:#fef2f2;color:#dc2626;">{% trans "Dept. Head" %}</span>
+
+        {% elif user.is_teacher %}
+          <span style="padding:.15rem .5rem;border-radius:.25rem;font-size:.7rem;font-weight:500;background:#eef2ff;color:#4338ca;">{% trans "Teacher" %}</span>
+        {% elif user.is_student %}
+          <span style="padding:.15rem .5rem;border-radius:.25rem;font-size:.7rem;font-weight:500;background:#ecfdf5;color:#059669;">{% trans "Student" %}</span>
+        {% elif user.is_employee %}
+          <span style="padding:.15rem .5rem;border-radius:.25rem;font-size:.7rem;font-weight:500;background:#fdf4ff;color:#7e22ce;">{% trans "Employee" %}</span>
+        {% endif %}
+        <span style="font-size:.8rem;font-weight:500;color:#334155;" class="hidden-mobile">{{ user.get_full_name }}</span>
+        <div class="user-avatar" title="{{ user.get_full_name }}">
+          {{ user.first_name|first|upper }}{{ user.last_name|first|upper }}
+        </div>
+        {# Logout button — only visible on mobile (sidebar is hidden on small screens) #}
+        <form method="post" action="{% url 'logout' %}" class="mobile-logout-form">
+          {% csrf_token %}
+          <button type="submit" title="{% trans 'Logout' %}"
+                  style="display:flex;align-items:center;justify-content:center;padding:.45rem;border-radius:8px;border:1.5px solid #fee2e2;background:#fff5f5;color:#dc2626;cursor:pointer;transition:all .15s;"
+                  onmouseenter="this.style.background='#fee2e2'"
+                  onmouseleave="this.style.background='#fff5f5'">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" style="width:1.1rem;height:1.1rem;">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75"/>
+            </svg>
+          </button>
+        </form>
+      </div>
+      {% endif %}
+    </header>
+
+    <div id="page-content">
+      {% include "partials/messages.html" %}
+      <div id="page-inner">
+        {% block content %}{% endblock %}
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+
+<script>
+  function toggleSidebar() {
+    document.getElementById('sidebar').classList.toggle('open');
+    document.getElementById('sidebar-overlay').classList.toggle('active');
+  }
+  function closeSidebar() {
+    document.getElementById('sidebar').classList.remove('open');
+    document.getElementById('sidebar-overlay').classList.remove('active');
+  }
+  window.addEventListener('resize', () => { if (window.innerWidth >= 992) closeSidebar(); });
+</script>
+
+{% block extra_scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Select Section" %} — {{ course.name }}{% endblock %}
+{% block page_title %}{% trans "Student Attendance" %}{% endblock %}
+{% block nav_student_attendance %}active{% endblock %}
+
+{% block extra_head %}
+<style>
+  .breadcrumb-nav { display:flex; align-items:center; gap:.5rem; margin-bottom:1.5rem; flex-wrap:wrap; }
+  .breadcrumb-nav a { color:#6366f1; text-decoration:none; font-size:.85rem; font-weight:500; }
+  .breadcrumb-nav a:hover { text-decoration:underline; }
+  .breadcrumb-sep { color:#cbd5e1; font-size:.85rem; }
+  .breadcrumb-current { color:#94a3b8; font-size:.85rem; }
+
+  .section-list { display:flex; flex-direction:column; gap:.75rem; max-width:600px; }
+  .section-item {
+    background:#fff;
+    border:1.5px solid var(--color-border, #e2e8f0);
+    border-radius:12px;
+    padding:1rem 1.25rem;
+    text-decoration:none; color:inherit;
+    display:flex; align-items:center; justify-content:space-between;
+    transition:border-color .15s, box-shadow .15s;
+  }
+  .section-item:hover { border-color:#6366f1; box-shadow:0 3px 12px rgba(99,102,241,.1); }
+  .section-item .label { font-weight:600; color:#1e293b; font-size:.95rem; }
+  .section-item .meta  { font-size:.78rem; color:#94a3b8; margin-top:.2rem; }
+  .section-item .arrow { color:#6366f1; }
+
+  .course-header {
+    background:#fff; border:1px solid var(--color-border, #e2e8f0);
+    border-radius:12px; padding:1rem 1.5rem; margin-bottom:1.5rem;
+    display:flex; align-items:center; gap:1rem; flex-wrap:wrap;
+  }
+  .pill { display:inline-flex; align-items:center; padding:2px 9px; border-radius:99px; font-size:.7rem; font-weight:600; }
+  .pill-indigo { background:#eef2ff; color:#4338ca; }
+  .pill-violet { background:#f5f3ff; color:#7c3aed; }
+  .pill-slate  { background:#f1f5f9; color:#475569; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="max-width:800px;margin:0 auto;padding:1.5rem 1rem;">
+
+  <!-- Breadcrumb -->
+  <nav class="breadcrumb-nav" aria-label="breadcrumb">
+    <a href="{% url 'attendance:student_attendance' %}">{% trans "Student Attendance" %}</a>
+    <span class="breadcrumb-sep">›</span>
+    <span class="breadcrumb-current">{{ course.name }}</span>
+  </nav>
+
+  <!-- Course header -->
+  <div class="course-header">
+    <div style="flex:1;">
+      <div style="font-size:1.1rem;font-weight:700;color:#1e293b;">{{ course.name }}</div>
+      <div style="display:flex;gap:.4rem;margin-top:.4rem;flex-wrap:wrap;">
+        <span class="pill pill-indigo">{{ course.level.code }}</span>
+        {% if course.specialty %}<span class="pill pill-violet">{{ course.specialty.name }}</span>{% endif %}
+        <span class="pill pill-slate">S{{ course.semester }}</span>
+      </div>
+    </div>
+  </div>
+
+  <h3 style="font-size:.8rem;font-weight:700;color:#94a3b8;letter-spacing:.08em;text-transform:uppercase;margin-bottom:.75rem;">
+    {% trans "Select a Section (Semi-structure)" %}
+  </h3>
+
+  {% if sections %}
+  <div class="section-list">
+    {% for section in sections %}
+    <a href="{% url 'attendance:student_attendance_groups' course_id=course.pk section_id=section.pk %}"
+       class="section-item">
+      <div>
+        <div class="label">{{ section }}</div>
+        <div class="meta">{% blocktrans with cap=section.capacity %}Capacity: {{ cap }} students{% endblocktrans %}</div>
+      </div>
+      <div class="arrow">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="width:1.2rem;height:1.2rem;">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/>
+        </svg>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+
+  {% else %}
+  <div style="text-align:center;padding:3rem;color:#94a3b8;background:#f8fafc;border-radius:12px;border:1px dashed #e2e8f0;">
+    <p>{% trans "No sections found for this course." %}</p>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}

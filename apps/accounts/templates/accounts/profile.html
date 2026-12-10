@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "My Profile" %}{% endblock %}
+
+{% block content %}
+<div id="page-inner">
+
+  <div style="max-width:36rem;margin:2rem auto;">
+
+    <!-- Card -->
+    <div style="background:#fff;border-radius:1rem;border:1px solid var(--color-border);overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.06);">
+
+      <!-- Header band -->
+      <div style="height:7rem;background:linear-gradient(135deg,#4f46e5 0%,#7c3aed 100%);position:relative;"></div>
+
+      <!-- Avatar + name block -->
+      <div style="padding:0 2rem 1.5rem;position:relative;">
+
+        <!-- Circular avatar -->
+        <div style="
+          width:5rem;height:5rem;
+          border-radius:50%;
+          background:var(--color-primary);
+          color:#fff;
+          display:flex;align-items:center;justify-content:center;
+          font-size:1.75rem;font-weight:700;
+          border:4px solid #fff;
+          box-shadow:0 2px 8px rgba(79,70,229,.35);
+          position:absolute;
+          top:-2.5rem;
+          inset-inline-start:2rem;
+        ">
+          {{ user.first_name|first|upper }}{{ user.last_name|first|upper }}
+        </div>
+
+        <!-- Spacer for avatar -->
+        <div style="height:2.75rem;"></div>
+
+        <!-- Name -->
+        <h1 style="margin:0;font-size:1.25rem;font-weight:700;color:#1e293b;">
+          {{ user.get_full_name }}
+        </h1>
+
+        <!-- Department -->
+        {% if department %}
+        <p style="margin:.25rem 0 0;font-size:.875rem;color:var(--color-muted);">
+          {{ department }}
+        </p>
+        {% endif %}
+
+        <!-- Role badge -->
+        <span style="
+          display:inline-block;
+          margin-top:.625rem;
+          padding:.2rem .75rem;
+          border-radius:999px;
+          font-size:.72rem;font-weight:600;
+          background:rgba(79,70,229,.1);
+          color:var(--color-primary);
+          text-transform:uppercase;letter-spacing:.05em;
+        ">
+          {{ user.get_role_display }}
+        </span>
+      </div>
+
+      <!-- Divider -->
+      <div style="border-top:1px solid var(--color-border);margin:0 2rem;"></div>
+
+      <!-- Details -->
+      <div style="padding:1.25rem 2rem 2rem;">
+
+        <!-- Email -->
+        <div style="display:flex;align-items:center;gap:.75rem;padding:.625rem 0;">
+          <div style="width:2rem;height:2rem;border-radius:.5rem;background:rgba(79,70,229,.08);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="#4f46e5" style="width:1rem;height:1rem;">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75"/>
+            </svg>
+          </div>
+          <div>
+            <p style="margin:0;font-size:.72rem;color:var(--color-muted);font-weight:500;text-transform:uppercase;letter-spacing:.05em;">{% trans "Email" %}</p>
+            <p style="margin:.1rem 0 0;font-size:.875rem;color:#1e293b;font-weight:500;">{{ user.email|default:"—" }}</p>
+          </div>
+        </div>
+
+        <!-- Username -->
+        <div style="display:flex;align-items:center;gap:.75rem;padding:.625rem 0;">
+          <div style="width:2rem;height:2rem;border-radius:.5rem;background:rgba(79,70,229,.08);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="#4f46e5" style="width:1rem;height:1rem;">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/>
+            </svg>
+          </div>
+          <div>
+            <p style="margin:0;font-size:.72rem;color:var(--color-muted);font-weight:500;text-transform:uppercase;letter-spacing:.05em;">{% trans "Username" %}</p>
+            <p style="margin:.1rem 0 0;font-size:.875rem;color:#1e293b;font-weight:500;">{{ user.username }}</p>
+          </div>
+        </div>
+
+        {% if extra_info %}
+        <!-- Extra: department detail row -->
+        <div style="display:flex;align-items:center;gap:.75rem;padding:.625rem 0;">
+          <div style="width:2rem;height:2rem;border-radius:.5rem;background:rgba(79,70,229,.08);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="#4f46e5" style="width:1rem;height:1rem;">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 21h19.5m-18-18v18m10.5-18v18m6-13.5V21M6.75 6.75h.75m-.75 3h.75m-.75 3h.75m3-6h.75m-.75 3h.75m-.75 3h.75M6.75 21v-3.375c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21M3 3h12m-.75 4.5H21m-3.75 3.75h.008v.008h-.008v-.008zm0 3h.008v.008h-.008v-.008zm0 3h.008v.008h-.008v-.008z"/>
+            </svg>
+          </div>
+          <div>
+            <p style="margin:0;font-size:.72rem;color:var(--color-muted);font-weight:500;text-transform:uppercase;letter-spacing:.05em;">{% trans "Department" %}</p>
+            <p style="margin:.1rem 0 0;font-size:.875rem;color:#1e293b;font-weight:500;">{{ extra_info }}</p>
+          </div>
+        </div>
+        {% endif %}
+
+        <!-- Member since -->
+        <div style="display:flex;align-items:center;gap:.75rem;padding:.625rem 0;">
+          <div style="width:2rem;height:2rem;border-radius:.5rem;background:rgba(79,70,229,.08);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="#4f46e5" style="width:1rem;height:1rem;">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 9v7.5"/>
+            </svg>
+          </div>
+          <div>
+            <p style="margin:0;font-size:.72rem;color:var(--color-muted);font-weight:500;text-transform:uppercase;letter-spacing:.05em;">{% trans "Member since" %}</p>
+            <p style="margin:.1rem 0 0;font-size:.875rem;color:#1e293b;font-weight:500;">{{ user.date_joined|date:"N j, Y" }}</p>
+          </div>
+        </div>
+
+      </div><!-- /details -->
+    </div><!-- /card -->
+
+  </div>
+</div>
+{% endblock %}

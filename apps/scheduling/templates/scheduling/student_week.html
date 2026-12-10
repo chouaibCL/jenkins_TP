@@ -1,0 +1,431 @@
+<!-- apps/scheduling/templates/scheduling/student_week.html -->
+
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "My Schedule" %}{% endblock %}
+{% block page_title %}{% trans "My Schedule" %}{% endblock %}
+{% block page_subtitle %}
+<p class="text-xs text-muted mt-0.5">{% trans "Your weekly timetable (Sunday – Thursday, Saturday)" %}</p>
+{% endblock %}
+
+{% block content %}
+<div x-data="studentWeek()" x-init="init()" x-cloak>
+
+  <!-- Week Navigation -->
+  <div class="flex items-center justify-between mb-4">
+    <div class="flex items-center gap-2">
+      <button @click="prevWeek()"
+        class="p-1.5 rounded-md border border-border bg-white text-slate-600 hover:bg-slate-50">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+        </svg>
+      </button>
+      <span
+        class="px-3 py-1.5 bg-white border border-border rounded-md text-sm font-medium text-slate-700 min-w-[200px] text-center"
+        x-text="weekLabel"></span>
+      <button @click="nextWeek()"
+        class="p-1.5 rounded-md border border-border bg-white text-slate-600 hover:bg-slate-50">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+        </svg>
+      </button>
+      <button @click="goToToday()"
+        class="ml-1 px-3 py-1.5 text-xs font-medium border border-border bg-white text-slate-600 rounded-md hover:bg-slate-50">
+        {% trans "Today" %}
+      </button>
+    </div>
+  </div>
+
+  <!-- Loading -->
+  <div x-show="loading"
+    class="bg-white border border-border rounded-lg p-12 text-center text-sm text-muted animate-pulse"
+    x-text="window.I18N?.loading || '{% trans "Loading your schedule..." %}'">
+  </div>
+
+  <!-- Error -->
+  <div x-show="!loading && error" class="bg-white border border-red-200 rounded-lg p-6 text-center">
+    <p class="text-sm text-red-600" x-text="error"></p>
+    <button @click="fetchSchedule()" class="mt-3 text-xs text-indigo-600 hover:underline">{% trans "Retry" %}</button>
+  </div>
+
+  <!-- Schedule Grid -->
+  <div x-show="!loading && !error" class="bg-white border border-border rounded-lg overflow-x-auto">
+    <table class="w-full text-sm border-collapse table-fixed min-w-[800px]">
+      <thead>
+        <tr class="bg-slate-50 border-b border-border">
+          <th class="w-28 px-3 py-3 text-left text-xs font-semibold text-muted uppercase tracking-wide">{% trans "Time" %}</th>
+          <template x-for="day in days" :key="day.key">
+            <th class="w-32 px-2 py-3 text-center text-xs font-semibold uppercase tracking-wide"
+              :class="day.is_today ? 'bg-indigo-50 text-indigo-600' : 'text-muted'">
+              <div x-text="translateDay(day.label)"></div>
+              <div class="text-sm font-bold mt-0.5" :class="day.is_today ? 'text-indigo-700' : 'text-slate-700'"
+                x-text="day.date"></div>
+            </th>
+          </template>
+        </tr>
+      </thead>
+      <tbody>
+        <!-- Session 1: 8:00 – 9:30 -->
+        <tr class="border-b border-border">
+          <td class="px-3 py-2 text-xs font-semibold text-slate-700 border-r border-border bg-slate-50/50 align-middle"
+            style="height: 70px;">
+            8:00 – 9:30<br><span class="text-[10px] text-muted font-normal">{% trans "Session" %} 1</span>
+          </td>
+          <template x-for="day in days" :key="day.key">
+            <td class="border-r border-border align-top" :class="day.is_today ? 'bg-indigo-50/20' : ''"
+              style="height: 70px; width: 120px; padding: 4px;">
+              <div class="w-full h-full" style="height: 62px;">
+                <div x-show="getSessionByTime(day.key, '08:00')"
+                  class="h-full w-full rounded p-1 text-xs cursor-pointer hover:shadow-sm transition-shadow overflow-hidden"
+                  :style="getCellStyle(getSessionByTime(day.key, '08:00'))"
+                  @click="openDetail(getSessionByTime(day.key, '08:00'))">
+                  <p class="font-semibold leading-tight truncate text-xs"
+                    x-text="getSessionByTime(day.key, '08:00')?.course?.name || ''"></p>
+                  <p class="opacity-70 text-[9px] mt-0.5 truncate"
+                    x-text="getSessionByTime(day.key, '08:00')?.classroom?.name || ''"></p>
+                  <p class="opacity-60 text-[9px]" x-text="getSessionByTime(day.key, '08:00')?.session_type || ''"></p>
+                </div>
+              </div>
+            </td>
+          </template>
+        </tr>
+
+        <!-- Session 2: 9:45 – 11:15 -->
+        <tr class="border-b border-border">
+          <td class="px-3 py-2 text-xs font-semibold text-slate-700 border-r border-border bg-slate-50/50 align-middle"
+            style="height: 70px;">
+            9:45 – 11:15<br><span class="text-[10px] text-muted font-normal">{% trans "Session" %} 2</span>
+          </td>
+          <template x-for="day in days" :key="day.key">
+            <td class="border-r border-border align-top" :class="day.is_today ? 'bg-indigo-50/20' : ''"
+              style="height: 70px; width: 120px; padding: 4px;">
+              <div class="w-full h-full" style="height: 62px;">
+                <div x-show="getSessionByTime(day.key, '09:45')"
+                  class="h-full w-full rounded p-1 text-xs cursor-pointer hover:shadow-sm transition-shadow overflow-hidden"
+                  :style="getCellStyle(getSessionByTime(day.key, '09:45'))"
+                  @click="openDetail(getSessionByTime(day.key, '09:45'))">
+                  <p class="font-semibold leading-tight truncate text-xs"
+                    x-text="getSessionByTime(day.key, '09:45')?.course?.name || ''"></p>
+                  <p class="opacity-70 text-[9px] mt-0.5 truncate"
+                    x-text="getSessionByTime(day.key, '09:45')?.classroom?.name || ''"></p>
+                  <p class="opacity-60 text-[9px]" x-text="getSessionByTime(day.key, '09:45')?.session_type || ''"></p>
+                </div>
+              </div>
+            </td>
+          </template>
+        </tr>
+
+        <!-- Session 3: 11:30 – 13:00 -->
+        <tr class="border-b border-border">
+          <td class="px-3 py-2 text-xs font-semibold text-slate-700 border-r border-border bg-slate-50/50 align-middle"
+            style="height: 70px;">
+            11:30 – 13:00<br><span class="text-[10px] text-muted font-normal">{% trans "Session" %} 3</span>
+          </td>
+          <template x-for="day in days" :key="day.key">
+            <td class="border-r border-border align-top" :class="day.is_today ? 'bg-indigo-50/20' : ''"
+              style="height: 70px; width: 120px; padding: 4px;">
+              <div class="w-full h-full" style="height: 62px;">
+                <div x-show="getSessionByTime(day.key, '11:30')"
+                  class="h-full w-full rounded p-1 text-xs cursor-pointer hover:shadow-sm transition-shadow overflow-hidden"
+                  :style="getCellStyle(getSessionByTime(day.key, '11:30'))"
+                  @click="openDetail(getSessionByTime(day.key, '11:30'))">
+                  <p class="font-semibold leading-tight truncate text-xs"
+                    x-text="getSessionByTime(day.key, '11:30')?.course?.name || ''"></p>
+                  <p class="opacity-70 text-[9px] mt-0.5 truncate"
+                    x-text="getSessionByTime(day.key, '11:30')?.classroom?.name || ''"></p>
+                  <p class="opacity-60 text-[9px]" x-text="getSessionByTime(day.key, '11:30')?.session_type || ''"></p>
+                </div>
+              </div>
+            </td>
+          </template>
+        </tr>
+
+        <!-- Session 4: 13:00 – 14:30 -->
+        <tr class="border-b border-border">
+          <td class="px-3 py-2 text-xs font-semibold text-slate-700 border-r border-border bg-slate-50/50 align-middle"
+            style="height: 70px;">
+            13:00 – 14:30<br><span class="text-[10px] text-muted font-normal">{% trans "Session" %} 4</span>
+          </td>
+          <template x-for="day in days" :key="day.key">
+            <td class="border-r border-border align-top" :class="day.is_today ? 'bg-indigo-50/20' : ''"
+              style="height: 70px; width: 120px; padding: 4px;">
+              <div class="w-full h-full" style="height: 62px;">
+                <div x-show="getSessionByTime(day.key, '13:00')"
+                  class="h-full w-full rounded p-1 text-xs cursor-pointer hover:shadow-sm transition-shadow overflow-hidden"
+                  :style="getCellStyle(getSessionByTime(day.key, '13:00'))"
+                  @click="openDetail(getSessionByTime(day.key, '13:00'))">
+                  <p class="font-semibold leading-tight truncate text-xs"
+                    x-text="getSessionByTime(day.key, '13:00')?.course?.name || ''"></p>
+                  <p class="opacity-70 text-[9px] mt-0.5 truncate"
+                    x-text="getSessionByTime(day.key, '13:00')?.classroom?.name || ''"></p>
+                  <p class="opacity-60 text-[9px]" x-text="getSessionByTime(day.key, '13:00')?.session_type || ''"></p>
+                </div>
+              </div>
+            </td>
+          </template>
+        </tr>
+
+        <!-- Session 5: 14:45 – 16:15 -->
+        <tr class="border-b border-border">
+          <td class="px-3 py-2 text-xs font-semibold text-slate-700 border-r border-border bg-slate-50/50 align-middle"
+            style="height: 70px;">
+            14:45 – 16:15<br><span class="text-[10px] text-muted font-normal">Session 5</span>
+          </td>
+          <template x-for="day in days" :key="day.key">
+            <td class="border-r border-border align-top" :class="day.is_today ? 'bg-indigo-50/20' : ''"
+              style="height: 70px; width: 120px; padding: 4px;">
+              <div class="w-full h-full" style="height: 62px;">
+                <div x-show="getSessionByTime(day.key, '14:45')"
+                  class="h-full w-full rounded p-1 text-xs cursor-pointer hover:shadow-sm transition-shadow overflow-hidden"
+                  :style="getCellStyle(getSessionByTime(day.key, '14:45'))"
+                  @click="openDetail(getSessionByTime(day.key, '14:45'))">
+                  <p class="font-semibold leading-tight truncate text-xs"
+                    x-text="getSessionByTime(day.key, '14:45')?.course?.name || ''"></p>
+                  <p class="opacity-70 text-[9px] mt-0.5 truncate"
+                    x-text="getSessionByTime(day.key, '14:45')?.classroom?.name || ''"></p>
+                  <p class="opacity-60 text-[9px]" x-text="getSessionByTime(day.key, '14:45')?.session_type || ''"></p>
+                </div>
+              </div>
+            </td>
+          </template>
+        </tr>
+
+        <!-- Session 6: 16:30 – 18:00 -->
+        <tr class="border-b border-border last:border-0">
+          <td class="px-3 py-2 text-xs font-semibold text-slate-700 border-r border-border bg-slate-50/50 align-middle"
+            style="height: 70px;">
+            16:30 – 18:00<br><span class="text-[10px] text-muted font-normal">Session 6</span>
+          </td>
+          <template x-for="day in days" :key="day.key">
+            <td class="border-r border-border last:border-0 align-top" :class="day.is_today ? 'bg-indigo-50/20' : ''"
+              style="height: 70px; width: 120px; padding: 4px;">
+              <div class="w-full h-full" style="height: 62px;">
+                <div x-show="getSessionByTime(day.key, '16:30')"
+                  class="h-full w-full rounded p-1 text-xs cursor-pointer hover:shadow-sm transition-shadow overflow-hidden"
+                  :style="getCellStyle(getSessionByTime(day.key, '16:30'))"
+                  @click="openDetail(getSessionByTime(day.key, '16:30'))">
+                  <p class="font-semibold leading-tight truncate text-xs"
+                    x-text="getSessionByTime(day.key, '16:30')?.course?.name || ''"></p>
+                  <p class="opacity-70 text-[9px] mt-0.5 truncate"
+                    x-text="getSessionByTime(day.key, '16:30')?.classroom?.name || ''"></p>
+                  <p class="opacity-60 text-[9px]" x-text="getSessionByTime(day.key, '16:30')?.session_type || ''"></p>
+                </div>
+              </div>
+            </td>
+          </template>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Session Detail Modal -->
+  <div x-show="detailOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center">
+    <div class="absolute inset-0 bg-slate-900/40" @click="detailOpen = false"></div>
+    <div class="relative bg-white rounded-lg shadow-xl w-full max-w-sm mx-4 z-10">
+      <template x-if="selectedSession">
+        <div>
+          <div class="px-5 py-4 border-b border-border">
+            <h3 class="text-sm font-semibold text-slate-800" x-text="selectedSession.course.name"></h3>
+            <p class="text-xs text-muted mt-0.5" x-text="selectedSession.session_type"></p>
+          </div>
+          <div class="px-5 py-4 space-y-2 text-sm">
+            <div class="flex justify-between">
+              <span class="text-muted">Date</span>
+              <span class="text-slate-800" x-text="selectedSession.date"></span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-muted">Time</span>
+              <span class="text-slate-800"
+                x-text="selectedSession.start_time + ' – ' + selectedSession.end_time"></span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-muted">Room</span>
+              <span class="text-slate-800" x-text="selectedSession.classroom.name"></span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-muted">{% trans "Teacher" %}</span>
+              <span class="text-slate-800" x-text="selectedSession.teacher.name"></span>
+            </div>
+          </div>
+          <div class="px-5 pb-4">
+            <a :href="'/attendance/my-status/'"
+              class="block w-full text-center px-4 py-2 text-sm font-medium text-white rounded-md bg-indigo-600 hover:bg-indigo-700">
+              View My Attendance
+            </a>
+          </div>
+        </div>
+      </template>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  function studentWeek() {
+    return {
+      loading: true,
+      error: null,
+      weekOffset: 0,
+      weekStart: null,
+      weekEnd: null,
+      sessions: [],
+      days: [],
+      selectedSession: null,
+      detailOpen: false,
+
+      get weekLabel() {
+        if (!this.weekStart || !this.weekEnd) return '';
+        const startDate = new Date(this.weekStart);
+        const endDate = new Date(this.weekEnd);
+        const startStr = startDate.toLocaleDateString(window.I18N?.locale || 'en-GB', { day: 'numeric', month: 'short' });
+        const endStr = endDate.toLocaleDateString(window.I18N?.locale || 'en-GB', { day: 'numeric', month: 'short' });
+        return `${startStr} – ${endStr}`;
+      },
+
+      async init() {
+        await this.fetchSchedule();
+      },
+
+      referenceDate() {
+        const d = new Date();
+        d.setDate(d.getDate() + this.weekOffset * 7);
+        return d.toISOString().split('T')[0];
+      },
+
+      async fetchSchedule() {
+        this.loading = true;
+        this.error = null;
+        try {
+          const refDate = this.referenceDate();
+          console.log('Reference date being sent to API:', refDate);
+
+          const params = new URLSearchParams({
+            reference_date: refDate
+          });
+          const res = await fetch(`/api/scheduling/timetable/student/weekly/?${params}`);
+          if (!res.ok) {
+            throw new Error(`Failed to load (${res.status})`);
+          }
+          const data = await res.json();
+
+          console.log('API week_start:', data.week_start);
+          console.log('API week_end:', data.week_end);
+          console.log('Current date:', new Date().toISOString().split('T')[0]);
+
+          this.weekStart = data.week_start;
+          this.weekEnd = data.week_end;
+          this.sessions = data.sessions || [];
+          this.buildDays();
+
+        } catch (e) {
+          this.error = e.message;
+        } finally {
+          this.loading = false;
+        }
+      },
+
+      buildDays() {
+        // Get the start date (Sunday of current week)
+        const startDate = new Date(this.weekStart);
+
+        // Get today's date - create at start of day for proper comparison
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        const dayLabels = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'SAT'];
+        const displayLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Sat'];
+
+        this.days = [];
+        let dayIndex = 0;
+
+        console.log('Week start date from API:', this.weekStart);
+        console.log('Today\'s date:', today.toString());
+
+        for (let i = 0; i < 7; i++) {
+          const currentDate = new Date(startDate);
+          currentDate.setDate(startDate.getDate() + i);
+          const dayOfWeek = currentDate.getDay();
+
+          // Skip Friday (day 5)
+          if (dayOfWeek === 5) continue;
+
+          // Compare dates by setting both to midnight and comparing timestamps
+          const currentDateMidnight = new Date(currentDate);
+          currentDateMidnight.setHours(0, 0, 0, 0);
+
+          const isToday = currentDateMidnight.getTime() === today.getTime();
+
+          console.log(`Date: ${currentDate.toDateString()}, Is Today: ${isToday}`);
+
+          this.days.push({
+            key: dayLabels[dayIndex],
+            label: displayLabels[dayIndex],
+            date: currentDate.getDate().toString(),
+            iso: currentDate.toISOString().split('T')[0],
+            is_today: isToday
+          });
+
+          dayIndex++;
+        }
+
+        console.log('Days built:', this.days);
+      },
+
+      getSessionByTime(dayKey, startTime) {
+        const dayNameMap = {
+          'SUN': 'Sunday',
+          'MON': 'Monday',
+          'TUE': 'Tuesday',
+          'WED': 'Wednesday',
+          'THU': 'Thursday',
+          'SAT': 'Saturday',
+        };
+
+        const targetDayName = dayNameMap[dayKey];
+        if (!targetDayName) return null;
+
+        return this.sessions.find(s => {
+          const sessionDate = new Date(s.date);
+          const sessionDayName = sessionDate.toLocaleDateString(window.I18N?.locale || 'en-GB', { weekday: 'long' });
+          const sessionStartTime = s.start_time.substring(0, 5);
+          return sessionDayName === targetDayName && sessionStartTime === startTime;
+        });
+      },
+
+      getCellStyle(session) {
+        if (!session) return '';
+        const typeColors = {
+          'COURS': { bg: '#ede9fe', text: '#4c1d95', border: '#7c3aed' },
+          'TD': { bg: '#dbeafe', text: '#1e3a5f', border: '#3b82f6' },
+          'TP': { bg: '#d1fae5', text: '#064e3b', border: '#10b981' },
+        };
+        const colors = typeColors[session.session_type] || { bg: '#f1f5f9', text: '#334155', border: '#94a3b8' };
+        return `background: ${colors.bg}; color: ${colors.text}; border-left: 3px solid ${colors.border};`;
+      },
+
+      openDetail(session) {
+        if (session) {
+          this.selectedSession = session;
+          this.detailOpen = true;
+        }
+      },
+
+      prevWeek() {
+        this.weekOffset--;
+        this.fetchSchedule();
+      },
+      nextWeek() {
+        this.weekOffset++;
+        this.fetchSchedule();
+      },
+      goToToday() {
+        this.weekOffset = 0;
+        this.fetchSchedule();
+      },
+    };
+  }
+</script>
+{% endblock %}

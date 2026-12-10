@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}Upload FET Timetable{% endblock %}
+{% block page_title %}Upload FET Timetable{% endblock %}
+{% block page_subtitle %}
+  <p class="text-xs text-muted mt-0.5">Step 1 of 2 — pick a file and the semester parameters. The next page will show the preview.</p>
+{% endblock %}
+
+{% block content %}
+<div x-data="fetUpload()" class="max-w-2xl">
+
+  <form @submit.prevent="submit()" class="bg-white border border-border rounded-lg p-6 space-y-4">
+
+    <div>
+      <label class="block text-xs font-semibold text-slate-700 mb-1">{% trans "FET XML file" %}</label>
+      <input type="file" accept=".xml" @change="file = $event.target.files[0]"
+             class="block w-full text-sm border border-border rounded-md px-3 py-2"
+             required>
+    </div>
+
+    <div>
+      <label class="block text-xs font-semibold text-slate-700 mb-1">{% trans "Department" %}</label>
+      <select x-model="department_id" required
+              class="block w-full text-sm border border-border rounded-md px-3 py-2">
+        <option value="">— Select department —</option>
+        {% for d in departments %}
+        <option value="{{ d.id }}">{{ d.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="grid grid-cols-2 gap-3">
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">{% trans "Semester half" %}</label>
+        <select x-model="semester_half"
+                class="block w-full text-sm border border-border rounded-md px-3 py-2">
+          <option value="S1">First half (S1 — Sept–Jan)</option>
+          <option value="S2">Second half (S2 — Feb–Jun)</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">{% trans "Number of teaching weeks" %}</label>
+        <input type="number" x-model.number="n_weeks" min="1" max="30"
+               class="block w-full text-sm border border-border rounded-md px-3 py-2">
+      </div>
+    </div>
+
+    <div>
+      <label class="block text-xs font-semibold text-slate-700 mb-1">Semester start date (a Sunday)</label>
+      <input type="date" x-model="semester_start_date" required
+             class="block w-full text-sm border border-border rounded-md px-3 py-2">
+      <p class="text-[11px] text-muted mt-1">
+        S1 typically starts mid-September; S2 around the first week of February.
+      </p>
+    </div>
+
+    <div>
+      <label class="block text-xs font-semibold text-slate-700 mb-1">Holiday weeks (comma-separated, optional)</label>
+      <input type="text" x-model="holiday_weeks_raw" placeholder="e.g. 7, 14"
+             class="block w-full text-sm border border-border rounded-md px-3 py-2">
+      <p class="text-[11px] text-muted mt-1">Week numbers (1-based) to skip. Leave blank if none.</p>
+    </div>
+
+    <div class="flex items-center justify-between pt-2 border-t border-border">
+      <a href="{% url 'ingestion:upload_chooser' %}" class="text-xs text-muted hover:underline">← Back</a>
+      <button type="submit" :disabled="busy"
+              class="px-4 py-2 text-sm font-medium text-white rounded-md disabled:opacity-50"
+              style="background:#4f46e5;">
+        <span x-show="!busy">Upload &amp; Preview</span>
+        <span x-show="busy">Parsing…</span>
+      </button>
+    </div>
+
+    <template x-if="error">
+      <div class="bg-red-50 border border-red-200 rounded-md p-3 text-xs text-red-700">
+        <pre x-text="error" class="whitespace-pre-wrap font-mono"></pre>
+      </div>
+    </template>
+  </form>
+</div>
+
+<script>
+function fetUpload() {
+  return {
+    file: null,
+    department_id: "",
+    semester_half: "S1",
+    n_weeks: 14,
+    semester_start_date: "",
+    holiday_weeks_raw: "",
+    busy: false,
+    error: null,
+
+    csrf() {
+      const m = document.cookie.match(/csrftoken=([^;]+)/);
+      return m ? m[1] : "";
+    },
+
+    async submit() {
+      if (!this.file) { this.error = "Pick a file first."; return; }
+      this.busy = true; this.error = null;
+      const fd = new FormData();
+      fd.append("file", this.file);
+      fd.append("department_id", this.department_id);
+      fd.append("semester_half", this.semester_half);
+      fd.append("n_weeks", this.n_weeks);
+      fd.append("semester_start_date", this.semester_start_date);
+      this.holiday_weeks_raw.split(",").map(s=>s.trim()).filter(Boolean)
+          .forEach(w => fd.append("holiday_weeks", w));
+      try {
+        const res = await fetch("/api/ingestion/fet/preview/", {
+          method: "POST",
+          headers: { "X-CSRFToken": this.csrf() },
+          body: fd,
+        });
+        const body = await res.json();
+        if (!res.ok) throw new Error(JSON.stringify(body, null, 2));
+        window.location.href = `/ingestion/runs/${body.run_id}/preview/`;
+      } catch (e) {
+        this.error = e.message;
+      } finally {
+        this.busy = false;
+      }
+    },
+  };
+}
+</script>
+{% endblock %}

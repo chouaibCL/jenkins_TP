@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}Upload Student Roster{% endblock %}
+{% block page_title %}Upload Student Roster{% endblock %}
+{% block page_subtitle %}
+  <p class="text-xs text-muted mt-0.5">Step 1 of 2 — one Excel canvas per (specialty, semester). Re-uploads update existing students.</p>
+{% endblock %}
+
+{% block content %}
+<div x-data='studentsUpload({
+       levels: {{ levels_json|default:"[]"|safe }},
+       specialties: {{ specialties_json|default:"[]"|safe }}
+     })' class="max-w-2xl">
+
+  <form @submit.prevent="submit()" class="bg-white border border-border rounded-lg p-6 space-y-4">
+
+    <div>
+      <label class="block text-xs font-semibold text-slate-700 mb-1">Excel file (.xlsx)</label>
+      <input type="file" accept=".xlsx" @change="file = $event.target.files[0]" required
+             class="block w-full text-sm border border-border rounded-md px-3 py-2">
+    </div>
+
+    <div>
+      <label class="block text-xs font-semibold text-slate-700 mb-1">{% trans "Department" %}</label>
+      <select x-model.number="department_id" required
+              class="block w-full text-sm border border-border rounded-md px-3 py-2">
+        <option value="">— Select department —</option>
+        {% for d in departments %}
+        <option value="{{ d.id }}">{{ d.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div>
+      <label class="block text-xs font-semibold text-slate-700 mb-1">{% trans "Level" %}</label>
+      <select x-model.number="level_id" required
+              class="block w-full text-sm border border-border rounded-md px-3 py-2">
+        <option value="">— Select level —</option>
+        {% for l in levels %}
+        <option value="{{ l.id }}" data-dept="{{ l.department_id }}" data-has-spec="{{ l.has_specialties|yesno:'1,0' }}">
+          {{ l.department.name }} — {{ l.code }}
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div>
+      <label class="block text-xs font-semibold text-slate-700 mb-1">Specialty (if applicable)</label>
+      <select x-model.number="specialty_id"
+              class="block w-full text-sm border border-border rounded-md px-3 py-2">
+        <option value="">— None —</option>
+        {% for s in specialties %}
+        <option value="{{ s.id }}" data-dept="{{ s.department_id }}"
+                data-levels="{% for l in s.levels.all %}{{ l.id }},{% endfor %}">
+          {{ s.department.name }} — {{ s.name }}
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div>
+      <label class="block text-xs font-semibold text-slate-700 mb-1">{% trans "Year of study" %}</label>
+      <input type="number" x-model.number="year_of_study" min="1" max="5"
+             class="block w-full text-sm border border-border rounded-md px-3 py-2">
+    </div>
+
+    <div class="flex items-center justify-between pt-2 border-t border-border">
+      <a href="{% url 'ingestion:upload_chooser' %}" class="text-xs text-muted hover:underline">← Back</a>
+      <button type="submit" :disabled="busy"
+              class="px-4 py-2 text-sm font-medium text-white rounded-md disabled:opacity-50"
+              style="background:#10b981;">
+        <span x-show="!busy">Upload &amp; Preview</span>
+        <span x-show="busy">Parsing…</span>
+      </button>
+    </div>
+
+    <template x-if="error">
+      <div class="bg-red-50 border border-red-200 rounded-md p-3 text-xs text-red-700">
+        <pre x-text="error" class="whitespace-pre-wrap font-mono"></pre>
+      </div>
+    </template>
+  </form>
+</div>
+
+<script>
+function studentsUpload(initial) {
+  return {
+    file: null,
+    department_id: "",
+    level_id: "",
+    specialty_id: "",
+    year_of_study: 1,
+    busy: false,
+    error: null,
+
+    csrf() {
+      const m = document.cookie.match(/csrftoken=([^;]+)/);
+      return m ? m[1] : "";
+    },
+
+    async submit() {
+      if (!this.file) { this.error = "Pick a file first."; return; }
+      this.busy = true; this.error = null;
+      const fd = new FormData();
+      fd.append("file", this.file);
+      fd.append("department_id", this.department_id);
+      fd.append("level_id", this.level_id);
+      if (this.specialty_id) fd.append("specialty_id", this.specialty_id);
+      fd.append("year_of_study", this.year_of_study);
+      try {
+        const res = await fetch("/api/ingestion/students/preview/", {
+          method: "POST",
+          headers: { "X-CSRFToken": this.csrf() },
+          body: fd,
+        });
+        const body = await res.json();
+        if (!res.ok) throw new Error(JSON.stringify(body, null, 2));
+        window.location.href = `/ingestion/runs/${body.run_id}/preview/`;
+      } catch (e) {
+        this.error = e.message;
+      } finally {
+        this.busy = false;
+      }
+    },
+  };
+}
+</script>
+{% endblock %}

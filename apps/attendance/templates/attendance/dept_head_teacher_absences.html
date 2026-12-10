@@ -1,0 +1,331 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Teacher Absences" %}{% endblock %}
+{% block nav_teacher_absences %}active{% endblock %}
+
+{% block content %}
+<div style="max-width:72rem;margin:0 auto;padding:1.5rem;">
+
+  <!-- ── Page Header ──────────────────────────────────────────────────── -->
+  <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:2rem;flex-wrap:wrap;gap:1rem;">
+    <div>
+      <h1 style="margin:0 0 .25rem;font-size:1.5rem;font-weight:700;color:#0f172a;">
+        {% trans "Teacher Absences" %}
+      </h1>
+      <p style="margin:0;color:#64748b;font-size:.875rem;">
+        {% if department %}
+          {% trans "Department:" %} <strong>{{ department.name }}</strong>
+        {% else %}
+          {% trans "All Departments" %}
+        {% endif %}
+        &nbsp;·&nbsp;
+        <span id="record-count" style="color:#4f46e5;font-weight:600;"></span>
+      </p>
+    </div>
+    <div style="display:flex;gap:.75rem;flex-wrap:wrap;align-items:center;">
+      <!-- Date range filters -->
+      <label style="font-size:.8rem;color:#64748b;">{% trans "From" %}</label>
+      <input type="date" id="filter-start" style="padding:.4rem .6rem;border:1px solid #e2e8f0;border-radius:.375rem;font-size:.875rem;">
+      <label style="font-size:.8rem;color:#64748b;">{% trans "To" %}</label>
+      <input type="date" id="filter-end" style="padding:.4rem .6rem;border:1px solid #e2e8f0;border-radius:.375rem;font-size:.875rem;">
+      <button onclick="loadData()" style="padding:.45rem 1rem;background:#4f46e5;color:#fff;border:none;border-radius:.5rem;font-size:.875rem;font-weight:600;cursor:pointer;">
+        {% trans "Apply" %}
+      </button>
+      <button onclick="clearFilters()" style="padding:.45rem 1rem;background:#f1f5f9;color:#475569;border:1px solid #e2e8f0;border-radius:.5rem;font-size:.875rem;font-weight:600;cursor:pointer;">
+        {% trans "Clear" %}
+      </button>
+    </div>
+  </div>
+
+  <!-- ── Summary Cards ────────────────────────────────────────────────── -->
+  <div id="summary-cards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem;margin-bottom:2rem;"></div>
+
+  <!-- ── Loading / Error ─────────────────────────────────────────────── -->
+  <div id="loading-state" style="text-align:center;padding:4rem;color:#94a3b8;">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width:2.5rem;height:2.5rem;margin:0 auto 1rem;display:block;animation:spin 1s linear infinite;">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/>
+    </svg>
+    {% trans "Loading teacher data…" %}
+  </div>
+  <div id="error-state" style="display:none;background:#fef2f2;border:1px solid #fecaca;border-radius:.75rem;padding:1.5rem;color:#dc2626;text-align:center;">
+    <strong>{% trans "Failed to load data." %}</strong>
+    <span id="error-msg"></span>
+  </div>
+
+  <!-- ── Teacher Table ────────────────────────────────────────────────── -->
+  <div id="teachers-container" style="display:none;">
+    <div style="overflow-x:auto;border-radius:.75rem;border:1px solid #e2e8f0;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.06);">
+      <table style="width:100%;border-collapse:collapse;font-size:.875rem;">
+        <thead>
+          <tr style="background:#f8fafc;border-bottom:1px solid #e2e8f0;">
+            <th style="padding:.75rem 1rem;text-align:left;font-weight:600;color:#374151;">{% trans "Teacher" %}</th>
+            <th style="padding:.75rem 1rem;text-align:center;font-weight:600;color:#374151;">{% trans "Total Sessions" %}</th>
+            <th style="padding:.75rem 1rem;text-align:center;font-weight:600;color:#374151;">{% trans "Absent" %}</th>
+            <th style="padding:.75rem 1rem;text-align:center;font-weight:600;color:#374151;">{% trans "Submitted" %}</th>
+            <th style="padding:.75rem 1rem;text-align:center;font-weight:600;color:#374151;">{% trans "Absence Rate" %}</th>
+            <th style="padding:.75rem 1rem;text-align:left;font-weight:600;color:#374151;">{% trans "Actions" %}</th>
+          </tr>
+        </thead>
+        <tbody id="teachers-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── Teacher Detail Panel ─────────────────────────────────────────── -->
+  <div id="detail-panel" style="display:none;margin-top:2rem;background:#fff;border:1px solid #e2e8f0;border-radius:.75rem;padding:1.5rem;box-shadow:0 1px 3px rgba(0,0,0,.06);">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem;">
+      <h2 id="detail-teacher-name" style="margin:0;font-size:1.1rem;font-weight:700;color:#0f172a;"></h2>
+      <button onclick="closeDetail()" style="background:none;border:none;cursor:pointer;color:#94a3b8;font-size:1.25rem;line-height:1;">✕</button>
+    </div>
+    <div id="detail-logs"></div>
+  </div>
+
+</div>
+
+<style>
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .teacher-row { border-bottom: 1px solid #f1f5f9; transition: background .15s; }
+  .teacher-row:hover { background: #f8fafc; }
+  .teacher-row:last-child { border-bottom: none; }
+
+  .rate-bar-bg {
+    width: 80px; height: 8px;
+    background: #e2e8f0; border-radius: 4px;
+    display: inline-block; vertical-align: middle;
+    margin-right: .5rem;
+  }
+  .rate-bar-fill { height: 100%; border-radius: 4px; }
+
+  .badge {
+    display: inline-block;
+    padding: .15rem .5rem;
+    border-radius: 9999px;
+    font-size: .75rem;
+    font-weight: 600;
+  }
+  .badge-red    { background: #fee2e2; color: #dc2626; }
+  .badge-amber  { background: #fef3c7; color: #d97706; }
+  .badge-green  { background: #dcfce7; color: #16a34a; }
+  .badge-slate  { background: #f1f5f9; color: #475569; }
+
+  .summary-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: .75rem;
+    padding: 1.25rem 1.5rem;
+    box-shadow: 0 1px 3px rgba(0,0,0,.06);
+  }
+  .summary-card .label { font-size: .8rem; color: #64748b; margin-bottom: .25rem; }
+  .summary-card .value { font-size: 1.75rem; font-weight: 700; color: #0f172a; }
+
+  .detail-log-row {
+    display: flex;
+    gap: 1rem;
+    align-items: flex-start;
+    padding: .75rem 0;
+    border-bottom: 1px solid #f1f5f9;
+  }
+  .detail-log-row:last-child { border-bottom: none; }
+
+  .detail-log-date {
+    min-width: 90px;
+    font-size: .8rem;
+    color: #64748b;
+    padding-top: .1rem;
+  }
+</style>
+
+<script>
+  const API_URL = "/api/attendance/dept-head/teacher-absences/";
+  let allTeachers = [];
+
+  function rateColor(rate) {
+    if (rate === 0) return "#22c55e";
+    if (rate < 15)  return "#f59e0b";
+    return "#ef4444";
+  }
+
+  function rateBadgeClass(rate) {
+    if (rate === 0) return "badge-green";
+    if (rate < 15)  return "badge-amber";
+    return "badge-red";
+  }
+
+  function buildSummaryCards(data) {
+    const totalTeachers = data.length;
+    const totalAbsences = data.reduce((s, t) => s + t.absent_sessions, 0);
+    const totalSessions = data.reduce((s, t) => s + t.total_sessions, 0);
+    const avgRate = totalSessions > 0
+      ? Math.round(totalAbsences / totalSessions * 100)
+      : 0;
+    const frequentAbsentees = data.filter(t => t.absence_rate >= 20).length;
+
+    const cards = [
+      { label: "{% trans 'Total Teachers' %}",       value: totalTeachers, color: "#4f46e5" },
+      { label: "{% trans 'Total Sessions' %}",        value: totalSessions, color: "#0ea5e9" },
+      { label: "{% trans 'Teacher Absences' %}",      value: totalAbsences, color: "#ef4444" },
+      { label: "{% trans 'Avg Absence Rate' %}",      value: avgRate + "%",  color: avgRate >= 20 ? "#ef4444" : "#f59e0b" },
+      { label: "{% trans 'High-Risk Teachers' %} (≥20%)", value: frequentAbsentees, color: "#dc2626" },
+    ];
+
+    const el = document.getElementById("summary-cards");
+    el.innerHTML = cards.map(c => `
+      <div class="summary-card">
+        <div class="label">${c.label}</div>
+        <div class="value" style="color:${c.color};">${c.value}</div>
+      </div>
+    `).join("");
+  }
+
+  function buildTable(data) {
+    const tbody = document.getElementById("teachers-tbody");
+    if (data.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="6" style="padding:3rem;text-align:center;color:#94a3b8;">{% trans "No teachers found." %}</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = data.map(t => {
+      const rate = t.absence_rate;
+      const barColor = rateColor(rate);
+      const badgeClass = rateBadgeClass(rate);
+      const fillWidth = Math.min(rate, 100);
+      return `
+        <tr class="teacher-row">
+          <td style="padding:.75rem 1rem;">
+            <div style="font-weight:600;color:#0f172a;">${t.teacher.full_name}</div>
+            <div style="font-size:.75rem;color:#94a3b8;">${t.teacher.email}</div>
+          </td>
+          <td style="padding:.75rem 1rem;text-align:center;color:#374151;">${t.total_sessions}</td>
+          <td style="padding:.75rem 1rem;text-align:center;">
+            ${t.absent_sessions > 0
+              ? `<span class="badge badge-red">${t.absent_sessions}</span>`
+              : `<span style="color:#94a3b8;">—</span>`}
+          </td>
+          <td style="padding:.75rem 1rem;text-align:center;color:#374151;">${t.submitted_sessions}</td>
+          <td style="padding:.75rem 1rem;text-align:center;">
+            <div style="display:flex;align-items:center;justify-content:center;gap:.5rem;">
+              <div class="rate-bar-bg">
+                <div class="rate-bar-fill" style="width:${fillWidth}%;background:${barColor};"></div>
+              </div>
+              <span class="badge ${badgeClass}">${rate}%</span>
+            </div>
+          </td>
+          <td style="padding:.75rem 1rem;">
+            ${t.absent_sessions > 0
+              ? `<button onclick="showDetail(${t.teacher.id})"
+                   style="padding:.3rem .75rem;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:.375rem;font-size:.8rem;font-weight:600;cursor:pointer;color:#374151;">
+                   {% trans "View Logs" %}
+                 </button>`
+              : `<span style="color:#94a3b8;font-size:.8rem;">{% trans "No absences" %}</span>`}
+          </td>
+        </tr>
+      `;
+    }).join("");
+    document.getElementById("record-count").textContent =
+      `${data.length} {% trans "teachers" %}`;
+  }
+
+  function showDetail(teacherId) {
+    const teacher = allTeachers.find(t => t.teacher.id === teacherId);
+    if (!teacher) return;
+
+    document.getElementById("detail-teacher-name").textContent = teacher.teacher.full_name;
+
+    const logs = teacher.recent_absences;
+    const el = document.getElementById("detail-logs");
+
+    if (logs.length === 0) {
+      el.innerHTML = `<p style="color:#94a3b8;text-align:center;padding:2rem;">{% trans "No absence logs." %}</p>`;
+    } else {
+      el.innerHTML = logs.map(log => {
+        const statusMap = {
+          ABSENT:  { label: "{% trans 'Absent' %}",  cls: "badge-red" },
+          LATE:    { label: "{% trans 'Late' %}",    cls: "badge-amber" },
+          EXCUSED: { label: "{% trans 'Excused' %}", cls: "badge-green" },
+        };
+        const s = statusMap[log.status] || { label: log.status, cls: "badge-slate" };
+        return `
+          <div class="detail-log-row">
+            <div class="detail-log-date">${log.date}</div>
+            <div style="flex:1;">
+              <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.25rem;">
+                <span class="badge ${s.cls}">${s.label}</span>
+                ${log.course_name ? `<span style="font-weight:600;color:#0f172a;font-size:.875rem;">${log.course_name}</span>` : ""}
+                ${log.teacher_notified
+                  ? `<span class="badge badge-green" style="font-size:.7rem;">{% trans "Notified" %}</span>`
+                  : `<span class="badge badge-slate" style="font-size:.7rem;">{% trans "Not Notified" %}</span>`}
+              </div>
+              ${log.reason
+                ? `<p style="margin:0;font-size:.8rem;color:#64748b;">${log.reason}</p>`
+                : ""}
+            </div>
+            ${log.session_id
+              ? `<a href="/attendance/qr/${log.session_id}/"
+                   style="font-size:.75rem;color:#4f46e5;text-decoration:none;white-space:nowrap;">
+                   {% trans "Session" %} →
+                 </a>`
+              : ""}
+          </div>
+        `;
+      }).join("");
+    }
+
+    document.getElementById("detail-panel").style.display = "block";
+    document.getElementById("detail-panel").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function closeDetail() {
+    document.getElementById("detail-panel").style.display = "none";
+  }
+
+  function clearFilters() {
+    document.getElementById("filter-start").value = "";
+    document.getElementById("filter-end").value = "";
+    loadData();
+  }
+
+  async function loadData() {
+    document.getElementById("loading-state").style.display = "block";
+    document.getElementById("teachers-container").style.display = "none";
+    document.getElementById("error-state").style.display = "none";
+    document.getElementById("detail-panel").style.display = "none";
+    document.getElementById("summary-cards").innerHTML = "";
+
+    const params = new URLSearchParams();
+    const start = document.getElementById("filter-start").value;
+    const end   = document.getElementById("filter-end").value;
+    if (start) params.set("start_date", start);
+    if (end)   params.set("end_date", end);
+
+    try {
+      const resp = await fetch(`${API_URL}?${params}`, {
+        headers: { "X-Requested-With": "XMLHttpRequest" }
+      });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      allTeachers = await resp.json();
+
+      buildSummaryCards(allTeachers);
+      buildTable(allTeachers);
+
+      document.getElementById("loading-state").style.display = "none";
+      document.getElementById("teachers-container").style.display = "block";
+    } catch (err) {
+      document.getElementById("loading-state").style.display = "none";
+      document.getElementById("error-state").style.display = "block";
+      document.getElementById("error-msg").textContent = " " + err.message;
+    }
+  }
+
+  // Set a sensible default date range: current semester start to today
+  (function setDefaultDates() {
+    const today = new Date();
+    document.getElementById("filter-end").value = today.toISOString().slice(0, 10);
+    // Default start: beginning of current year
+    const yearStart = new Date(today.getFullYear(), 0, 1);
+    document.getElementById("filter-start").value = yearStart.toISOString().slice(0, 10);
+  })();
+
+  loadData();
+</script>
+{% endblock %}

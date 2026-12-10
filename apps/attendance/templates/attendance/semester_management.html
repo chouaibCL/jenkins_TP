@@ -1,0 +1,377 @@
+<!-- apps/attendance/templates/attendance/semester_management.html -->
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Semester Management" %}{% endblock %}
+{% block page_title %}{% trans "Semester Management" %}{% endblock %}
+{% block page_subtitle %}
+  <p class="text-xs text-muted mt-0.5">
+    {% trans "Manage justifications at the end of each semester. Delete all justifications for a semester to clean up the system." %}
+  </p>
+{% endblock %}
+{% block nav_semester_management %}active{% endblock %}
+
+{% block content %}
+<div x-data="semesterManagement()" x-init="init()" x-cloak>
+
+  <!-- Loading -->
+  <div x-show="loading" class="space-y-3">
+    <template x-for="i in 3" :key="i">
+      <div class="bg-white border border-border rounded-lg p-6 animate-pulse">
+        <div class="h-4 bg-slate-100 rounded w-1/3 mb-3"></div>
+        <div class="h-3 bg-slate-100 rounded w-2/3 mb-2"></div>
+        <div class="h-3 bg-slate-100 rounded w-1/2"></div>
+      </div>
+    </template>
+  </div>
+
+  <!-- Error -->
+  <div x-show="!loading && error" class="bg-white border border-red-200 rounded-lg px-5 py-8 text-center">
+    <p class="text-sm text-red-600" x-text="error"></p>
+    <button @click="init()" class="mt-3 text-xs text-indigo-600 hover:underline">{% trans "Retry" %}</button>
+  </div>
+
+  <!-- No semesters -->
+  <div x-show="!loading && !error && semesters.length === 0" 
+       class="bg-white border border-border rounded-lg px-5 py-14 text-center">
+    <svg xmlns="http://www.w3.org/2000/svg" class="mx-auto mb-3 text-slate-300" style="width:3rem;height:3rem;" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M6 6V5a3 3 0 013-3h6a3 3 0 013 3v1m-6 9h.008v.008H12V15zm0 3h.008v.008H12V18zm0 3h.008v.008H12V21zM4.5 6h15v15a3 3 0 01-3 3h-9a3 3 0 01-3-3V6z" />
+    </svg>
+    <p class="text-sm font-medium text-slate-600">{% trans "No semesters with justifications found." %}</p>
+    <p class="text-xs text-muted mt-1">{% trans "Justifications will appear here once they are submitted." %}</p>
+  </div>
+
+  <!-- Semester cards -->
+  <div x-show="!loading && !error && semesters.length > 0" class="space-y-4">
+    <template x-for="semester in semesters" :key="semester.semester_id">
+      <div class="bg-white border border-border rounded-lg overflow-hidden hover:shadow-md transition-shadow">
+        
+        <!-- Semester header -->
+        <div class="px-5 py-4 border-b border-border bg-gradient-to-r from-slate-50 to-white">
+          <div class="flex items-center justify-between flex-wrap gap-3">
+            <div>
+              <h2 class="text-base font-bold text-slate-800" x-text="semester.semester_name"></h2>
+              <p class="text-xs text-muted mt-0.5">
+                <span x-text="semester.academic_year || '—'"></span>
+                <span class="mx-1">·</span>
+                <span x-text="formatDateRange(semester.start_date, semester.end_date)"></span>
+              </p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600">
+                Total: <span x-text="semester.total"></span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Statistics grid -->
+        <div class="p-5">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+            <div class="bg-slate-50 rounded-lg p-3 text-center">
+              <p class="text-2xl font-bold text-slate-800" x-text="semester.total"></p>
+              <p class="text-xs text-muted">{% trans "Total" %}</p>
+            </div>
+            <div class="bg-green-50 rounded-lg p-3 text-center">
+              <p class="text-2xl font-bold text-green-600" x-text="semester.approved"></p>
+              <p class="text-xs text-green-600">{% trans "Approved" %}</p>
+            </div>
+            <div class="bg-amber-50 rounded-lg p-3 text-center">
+              <p class="text-2xl font-bold text-amber-600" x-text="semester.pending"></p>
+              <p class="text-xs text-amber-600">{% trans "Pending" %}</p>
+            </div>
+            <div class="bg-rose-50 rounded-lg p-3 text-center">
+              <p class="text-2xl font-bold text-rose-600" x-text="semester.rejected"></p>
+              <p class="text-xs text-rose-600">{% trans "Rejected" %}</p>
+            </div>
+          </div>
+
+          <!-- Breakdown row -->
+          <div class="flex items-center justify-between text-xs text-slate-500 mb-4 flex-wrap gap-2">
+            <div class="flex items-center gap-3">
+              <span>
+                <span class="font-medium text-slate-700">{% trans "Students" %}:</span>
+                <span x-text="semester.students_affected"></span>
+              </span>
+              <span>
+                <span class="font-medium text-slate-700">{% trans "Teachers" %}:</span>
+                <span x-text="semester.teachers_affected"></span>
+              </span>
+            </div>
+            <div class="flex items-center gap-3">
+              <span>
+                <span class="font-medium text-slate-700">{% trans "Student justifications" %}:</span>
+                <span x-text="semester.student_justifications"></span>
+              </span>
+              <span>
+                <span class="font-medium text-slate-700">{% trans "Teacher justifications" %}:</span>
+                <span x-text="semester.teacher_justifications"></span>
+              </span>
+            </div>
+          </div>
+
+          <!-- Courses list (collapsible) -->
+          <div x-data="{ showCourses: false }" class="mb-4">
+            <button @click="showCourses = !showCourses" 
+                    class="text-xs text-indigo-600 hover:text-indigo-800 flex items-center gap-1">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" 
+                   class="w-3.5 h-3.5 transition-transform" 
+                   :class="showCourses ? 'rotate-90' : ''">
+                <path fill-rule="evenodd" d="M6.22 4.22a.75.75 0 011.06 0l3.25 3.25a.75.75 0 010 1.06l-3.25 3.25a.75.75 0 01-1.06-1.06L8.94 8 6.22 5.28a.75.75 0 010-1.06z" clip-rule="evenodd"/>
+              </svg>
+              <span x-text="showCourses ? '{% trans "Hide courses" %}' : '{% trans "Show affected courses" %}'"></span>
+              <span class="text-slate-400">(<span x-text="semester.courses_affected.length"></span>)</span>
+            </button>
+            <div x-show="showCourses" x-collapse class="mt-2">
+              <div class="flex flex-wrap gap-1.5">
+                <template x-for="course in semester.courses_affected" :key="course['attendance_record__session__timetable__course__id']">
+                  <span class="px-2 py-1 rounded-full text-xs bg-slate-100 text-slate-600">
+                    <span x-text="course['attendance_record__session__timetable__course__name']"></span>
+                    <span class="text-muted ml-1">(<span x-text="course.count"></span>)</span>
+                  </span>
+                </template>
+              </div>
+            </div>
+          </div>
+
+          <!-- Delete button -->
+          <div class="flex justify-end pt-3 border-t border-border">
+            <button @click="openDeleteModal(semester)"
+                    :disabled="deleting"
+                    class="px-4 py-2 text-sm font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4">
+                <path fill-rule="evenodd" d="M8.75 1A2.75 2.75 0 006 3.75v.443c-.795.077-1.584.176-2.365.298a.75.75 0 10.23 1.482l.149-.022.841 10.518A2.75 2.75 0 007.596 19h4.807a2.75 2.75 0 002.742-2.53l.841-10.52.149.023a.75.75 0 00.23-1.482A41.03 41.03 0 0014 4.193V3.75A2.75 2.75 0 0011.25 1h-2.5zM10 4c.84 0 1.673.025 2.5.075V3.75c0-.69-.56-1.25-1.25-1.25h-2.5c-.69 0-1.25.56-1.25 1.25v.325C8.327 4.025 9.16 4 10 4zM8.58 7.72a.75.75 0 00-1.5.06l.3 7.5a.75.75 0 101.5-.06l-.3-7.5zm4.34.06a.75.75 0 10-1.5-.06l-.3 7.5a.75.75 0 101.5.06l.3-7.5z" clip-rule="evenodd"/>
+              </svg>
+              {% trans "Delete All Semester Justifications" %}
+            </button>
+          </div>
+        </div>
+      </div>
+    </template>
+  </div>
+
+  <!-- Delete Confirmation Modal -->
+  <div x-show="deleteModal.open" x-cloak
+       class="fixed inset-0 z-50 flex items-center justify-center p-4"
+       style="background:rgba(0,0,0,0.5)">
+    <div @click.outside="deleteModal.open = false"
+         class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden" x-transition>
+      
+      <div class="px-6 py-4 border-b border-border bg-rose-50">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-full bg-rose-100 flex items-center justify-center">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-5 h-5 text-rose-600">
+              <path fill-rule="evenodd" d="M8.75 1A2.75 2.75 0 006 3.75v.443c-.795.077-1.584.176-2.365.298a.75.75 0 10.23 1.482l.149-.022.841 10.518A2.75 2.75 0 007.596 19h4.807a2.75 2.75 0 002.742-2.53l.841-10.52.149.023a.75.75 0 00.23-1.482A41.03 41.03 0 0014 4.193V3.75A2.75 2.75 0 0011.25 1h-2.5zM10 4c.84 0 1.673.025 2.5.075V3.75c0-.69-.56-1.25-1.25-1.25h-2.5c-.69 0-1.25.56-1.25 1.25v.325C8.327 4.025 9.16 4 10 4z" clip-rule="evenodd"/>
+            </svg>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-rose-800">{% trans "Delete Semester Justifications" %}</h3>
+            <p class="text-xs text-rose-600 mt-0.5" x-text="deleteModal.semester?.semester_name"></p>
+          </div>
+        </div>
+      </div>
+      
+      <div class="px-6 py-5 space-y-4">
+        <div class="bg-amber-50 border border-amber-200 rounded-lg p-4">
+          <div class="flex items-start gap-2">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-5 h-5 text-amber-600 flex-shrink-0">
+              <path fill-rule="evenodd" d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495zM10 5a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 5zm0 9a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd"/>
+            </svg>
+            <div class="text-sm text-amber-800">
+              <p class="font-semibold">{% trans "Warning: This action is irreversible!" %}</p>
+              <p class="text-xs mt-1">
+                {% trans "You are about to delete all justifications for this semester. This will:" %}
+              </p>
+              <ul class="text-xs mt-2 space-y-0.5 list-disc list-inside">
+                <li>{% trans "Remove <strong>" %}<span x-text="deleteModal.semester?.total"></span>{% trans "</strong> justifications from the system" %}</li>
+                <li>{% trans "Affect <strong>" %}<span x-text="deleteModal.semester?.students_affected"></span>{% trans "</strong> students and <strong>" %}<span x-text="deleteModal.semester?.teachers_affected"></span>{% trans "</strong> teachers" %}</li>
+                <li>{% trans "Remove justifications from student, teacher, and department interfaces" %}</li>
+                <li>{% trans "Cannot be undone" %}</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-slate-50 rounded-lg p-3 text-xs">
+          <p class="font-medium text-slate-700 mb-1">{% trans "Semester statistics:" %}</p>
+          <div class="grid grid-cols-2 gap-2">
+            <div>{% trans "Total:" %} <span class="font-semibold" x-text="deleteModal.semester?.total"></span></div>
+            <div>{% trans "Approved:" %} <span class="font-semibold text-green-600" x-text="deleteModal.semester?.approved"></span></div>
+            <div>{% trans "Pending:" %} <span class="font-semibold text-amber-600" x-text="deleteModal.semester?.pending"></span></div>
+            <div>{% trans "Rejected:" %} <span class="font-semibold text-rose-600" x-text="deleteModal.semester?.rejected"></span></div>
+            <div>{% trans "Student justifications:" %} <span x-text="deleteModal.semester?.student_justifications"></span></div>
+            <div>{% trans "Teacher justifications:" %} <span x-text="deleteModal.semester?.teacher_justifications"></span></div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1.5">
+            {% trans "Type 'DELETE' to confirm" %}
+          </label>
+          <input type="text" x-model="deleteModal.confirmText"
+                 placeholder="DELETE"
+                 class="w-full px-3 py-2 text-sm border border-border rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-rose-500 focus:border-transparent">
+        </div>
+
+        <div x-show="deleteModal.error" class="px-3 py-2 rounded-lg bg-red-50 border border-red-200">
+          <p class="text-xs text-red-700" x-text="deleteModal.error"></p>
+        </div>
+      </div>
+      
+      <div class="px-6 py-4 border-t border-border flex justify-end gap-3">
+        <button @click="deleteModal.open = false"
+                class="px-4 py-2 text-sm font-medium text-slate-600 border border-border rounded-lg hover:bg-slate-50">
+          {% trans "Cancel" %}
+        </button>
+        <button @click="confirmDelete()"
+                :disabled="deleteModal.confirmText !== 'DELETE' || deleteModal.submitting"
+                class="px-5 py-2 text-sm font-semibold text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed bg-rose-600 hover:bg-rose-700">
+          <span x-show="!deleteModal.submitting">{% trans "Permanently Delete" %}</span>
+          <span x-show="deleteModal.submitting">{% trans "Deleting..." %}</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast notifications -->
+  <div x-show="toast" x-cloak x-transition
+       class="fixed bottom-6 right-6 max-w-sm z-[60] bg-white rounded-xl shadow-xl border p-4"
+       :class="toast && toast.ok ? 'border-green-200' : 'border-red-200'">
+    <div class="flex items-start gap-3">
+      <div class="flex-1">
+        <p class="text-sm font-semibold text-slate-800" x-text="toast.title"></p>
+        <p class="text-xs text-muted mt-0.5" x-text="toast.message"></p>
+      </div>
+      <button @click="toast = null" class="text-muted hover:text-slate-600">✕</button>
+    </div>
+  </div>
+
+</div>
+
+<style>
+  [x-cloak] { display: none !important; }
+</style>
+
+<script>
+function semesterManagement() {
+  return {
+    semesters: [],
+    loading: true,
+    error: null,
+    deleting: false,
+    toast: null,
+    
+    deleteModal: {
+      open: false,
+      semester: null,
+      confirmText: '',
+      submitting: false,
+      error: null,
+    },
+    
+    async init() {
+      await this.fetchSemesters();
+    },
+    
+    async fetchSemesters() {
+      this.loading = true;
+      this.error = null;
+      try {
+        const res = await fetch('/api/attendance/semesters/available/', {
+          headers: { 'X-CSRFToken': getCookie('csrftoken') },
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        this.semesters = await res.json();
+      } catch (e) {
+        this.error = e.message;
+      } finally {
+        this.loading = false;
+      }
+    },
+    
+    openDeleteModal(semester) {
+      this.deleteModal = {
+        open: true,
+        semester: semester,
+        confirmText: '',
+        submitting: false,
+        error: null,
+      };
+    },
+    
+    async confirmDelete() {
+      if (this.deleteModal.confirmText !== 'DELETE') return;
+      
+      this.deleteModal.submitting = true;
+      this.deleteModal.error = null;
+      
+      try {
+        const res = await fetch(`/api/attendance/semesters/${encodeURIComponent(this.deleteModal.semester.semester_id)}/delete/`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken'),
+            'X-Confirm-Delete': 'true',
+          },
+          body: JSON.stringify({ confirmation: true }),
+        });
+        
+        const data = await res.json();
+        
+        if (!res.ok) {
+          this.deleteModal.error = data.detail || 'Deletion failed.';
+          return;
+        }
+        
+        // Remove deleted semester from list
+        const idx = this.semesters.findIndex(s => s.semester_id === this.deleteModal.semester.semester_id);
+        if (idx !== -1) {
+          this.semesters.splice(idx, 1);
+        }
+        
+        this.deleteModal.open = false;
+        
+        this.showToast(
+          true,
+          '{% trans "Justifications Deleted" %}',
+          `Deleted ${data.deleted_count} justifications for ${data.semester_name}.`
+        );
+        
+        // Refresh the justification queue if it's open
+        if (window.justificationQueueRefresh) {
+          window.justificationQueueRefresh();
+        }
+        
+      } catch (e) {
+        this.deleteModal.error = e.message;
+      } finally {
+        this.deleteModal.submitting = false;
+      }
+    },
+    
+    showToast(ok, title, message) {
+      this.toast = { ok, title, message };
+      setTimeout(() => { this.toast = null; }, 5000);
+    },
+    
+    formatDateRange(start, end) {
+      if (!start && !end) return '—';
+      const format = (d) => {
+        if (!d) return '';
+        try {
+          return new Date(d).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
+        } catch(e) { return d; }
+      };
+      if (start && end) return `${format(start)} – ${format(end)}`;
+      return format(start) || format(end) || '—';
+    },
+  };
+}
+
+function getCookie(name) {
+  const v = `; ${document.cookie}`.split(`; ${name}=`);
+  if (v.length === 2) return v.pop().split(';').shift();
+  return '';
+}
+</script>
+{% endblock %}

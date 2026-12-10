@@ -1,0 +1,19 @@
+# Core
+Django==5.1.*
+psycopg2-binary==2.9.*
+python-decouple==3.8
+
+# Frontend integration
+django-tailwind==3.8.*
+django-browser-reload==1.12.*
+
+# Data / import-export
+pandas==2.2.*
+openpyxl==3.1.*
+
+# Testing
+pytest==8.*
+pytest-django==4.8.*
+
+# Utilities
+gunicorn==21.*

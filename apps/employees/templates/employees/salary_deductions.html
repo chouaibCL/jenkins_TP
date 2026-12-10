@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Salary Deductions" %}{% endblock %}
+{% block page_title %}{% trans "Salary Deductions" %}{% endblock %}
+
+{% block extra_head %}
+<style>
+  .stat-card { background:#fff; border:1px solid #e2e8f0; border-radius:.75rem; padding:1.25rem; text-align:center; }
+  .stat-value { font-size:1.75rem; font-weight:700; color:#1e293b; }
+  .stat-label { font-size:.78rem; color:#64748b; margin-top:.25rem; }
+  .pill { display:inline-block; padding:.2rem .6rem; border-radius:.375rem; font-size:.72rem; font-weight:600; }
+  .pill-pending  { background:#fffbeb; color:#b45309; }
+  .pill-applied  { background:#eff6ff; color:#1d4ed8; }
+  .pill-waived   { background:#f0fdf4; color:#15803d; }
+  .btn { display:inline-block; padding:.4rem .85rem; border-radius:.45rem; font-size:.82rem; font-weight:600; cursor:pointer; border:none; text-decoration:none; }
+  .btn-danger  { background:#dc2626; color:#fff; }
+  .btn-success { background:#16a34a; color:#fff; }
+  .btn-outline { background:#fff; color:#374151; border:1px solid #d1d5db; }
+  .btn-primary { background:#4f46e5; color:#fff; }
+  .table-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:.85rem; }
+  th { background:#f8fafc; padding:.6rem .75rem; text-align:left; font-size:.75rem; font-weight:600; color:#64748b; border-bottom:2px solid #e2e8f0; white-space:nowrap; }
+  td { padding:.6rem .75rem; border-bottom:1px solid #f1f5f9; vertical-align:middle; }
+  tr:hover td { background:#fafafa; }
+  .modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:50; align-items:center; justify-content:center; }
+  .modal-overlay.active { display:flex; }
+  .modal-box { background:#fff; border-radius:.75rem; padding:1.5rem; width:420px; max-width:95vw; }
+  .form-input { width:100%; padding:.5rem .75rem; border:1px solid #d1d5db; border-radius:.5rem; font-size:.875rem; box-sizing:border-box; margin-top:.35rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;">
+  <h1 style="font-size:1.2rem;font-weight:700;color:#1e293b;margin:0;">{% trans "Salary Deductions" %}</h1>
+  <div style="display:flex;gap:.5rem;">
+    <button onclick="document.getElementById('runModal').classList.add('active')"
+      class="btn btn-danger">⚡ {% trans "Run Deduction Job" %}</button>
+    <a href="{% url 'employees:admin_dashboard' %}" class="btn btn-outline">← {% trans "Dashboard" %}</a>
+  </div>
+</div>
+
+{% if messages %}
+{% for msg in messages %}
+<div style="padding:.75rem 1rem;border-radius:.5rem;margin-bottom:1rem;background:{% if msg.tags == 'error' %}#fef2f2{% elif msg.tags == 'warning' %}#fffbeb{% else %}#ecfdf5{% endif %};color:{% if msg.tags == 'error' %}#dc2626{% elif msg.tags == 'warning' %}#d97706{% else %}#059669{% endif %};">
+  {{ msg }}
+</div>
+{% endfor %}
+{% endif %}
+
+<!-- Stats row -->
+<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-bottom:1.5rem;">
+  <div class="stat-card">
+    <div class="stat-value" style="color:#b45309;">{{ total_pending }}</div>
+    <div class="stat-label">{% trans "Pending Deductions" %}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-value" style="color:#1d4ed8;">{{ total_applied }}</div>
+    <div class="stat-label">{% trans "Applied to Payroll" %}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-value" style="color:#15803d;">{{ total_waived }}</div>
+    <div class="stat-label">{% trans "Waived" %}</div>
+  </div>
+</div>
+
+<!-- Filter bar -->
+<div style="background:#fff;border:1px solid #e2e8f0;border-radius:.75rem;padding:1rem;margin-bottom:1.25rem;display:flex;gap:.5rem;flex-wrap:wrap;">
+  <a href="?status=" class="btn {% if not status_filter %}btn-primary{% else %}btn-outline{% endif %}">{% trans "All" %}</a>
+  {% for val, label in status_choices %}
+  <a href="?status={{ val }}" class="btn {% if status_filter == val %}btn-primary{% else %}btn-outline{% endif %}">{{ label }}</a>
+  {% endfor %}
+</div>
+
+<!-- Deductions table -->
+<div class="table-wrap" style="background:#fff;border:1px solid #e2e8f0;border-radius:.75rem;overflow:hidden;">
+  <table>
+    <thead>
+      <tr>
+        <th>{% trans "Employee" %}</th>
+        <th>{% trans "Absence Date" %}</th>
+        <th>{% trans "Amount (DA)" %}</th>
+        <th>{% trans "Status" %}</th>
+        <th>{% trans "Reason" %}</th>
+        <th>{% trans "Waived By" %}</th>
+        <th>{% trans "Actions" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for d in deductions %}
+      <tr>
+        <td>
+          <a href="{% url 'employees:employee_detail_user' d.employee.pk %}" style="color:#4f46e5;font-weight:500;">
+            {{ d.employee.get_full_name }}
+          </a>
+          <div style="font-size:.72rem;color:#94a3b8;">{{ d.employee.employee_profile.job_title|default:"—" }}</div>
+        </td>
+        <td>{{ d.absence_date|date:"Y-m-d" }}</td>
+        <td style="font-weight:600;color:#dc2626;">{{ d.amount }}</td>
+        <td>
+          {% if d.status == "PENDING" %}<span class="pill pill-pending">{% trans "Pending" %}</span>
+          {% elif d.status == "APPLIED" %}<span class="pill pill-applied">{% trans "Applied" %}</span>
+          {% else %}<span class="pill pill-waived">{% trans "Waived" %}</span>{% endif %}
+        </td>
+        <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="{{ d.reason }}">
+          {{ d.reason|truncatechars:60 }}
+          {% if d.waiver_note %}<br><small style="color:#64748b;">{{ d.waiver_note }}</small>{% endif %}
+        </td>
+        <td>
+          {% if d.waived_by %}{{ d.waived_by.get_full_name }}<br>
+          <small style="color:#94a3b8;">{{ d.waived_at|date:"Y-m-d H:i"|default:"" }}</small>
+          {% else %}—{% endif %}
+        </td>
+        <td>
+          <div style="display:flex;gap:.375rem;">
+            {% if d.status == "PENDING" %}
+            <button onclick="openWaiveModal({{ d.pk }}, '{{ d.employee.get_full_name|escapejs }}', '{{ d.absence_date }}')"
+              class="btn btn-success" style="font-size:.75rem;padding:.3rem .6rem;">✓ {% trans "Waive" %}</button>
+            <form method="post" action="{% url 'employees:apply_deduction' d.pk %}" style="display:inline;">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-outline" style="font-size:.75rem;padding:.3rem .6rem;"
+                onclick="return confirm('Mark this deduction as applied to payroll?')">
+                💰 {% trans "Mark Applied" %}
+              </button>
+            </form>
+            {% elif d.status == "APPLIED" %}
+            <span style="color:#64748b;font-size:.78rem;">{% trans "Applied to payroll" %}</span>
+            {% else %}
+            <span style="color:#15803d;font-size:.78rem;">{% trans "Waived" %}</span>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="7" style="text-align:center;color:#94a3b8;padding:2rem;">
+          {% trans "No salary deductions found." %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<!-- Waive Modal -->
+<div id="waiveModal" class="modal-overlay">
+  <div class="modal-box">
+    <h2 style="font-size:1rem;font-weight:700;color:#1e293b;margin:0 0 .25rem;">{% trans "Waive Deduction" %}</h2>
+    <p id="waiveModalDesc" style="font-size:.82rem;color:#64748b;margin:0 0 1rem;"></p>
+    <form method="post" id="waiveForm" action="">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.path }}?status={{ status_filter }}">
+      <label style="font-size:.8rem;font-weight:500;color:#374151;">{% trans "Reason for waiver" %} <span style="color:#94a3b8;font-weight:400;">({% trans "optional" %})</span></label>
+      <textarea name="note" class="form-input" rows="3" placeholder="{% trans 'e.g. Approved late justification, medical emergency, etc.' %}"></textarea>
+      <div style="display:flex;gap:.5rem;margin-top:1rem;">
+        <button type="submit" class="btn btn-success" style="flex:1;">✓ {% trans "Confirm Waiver" %}</button>
+        <button type="button" onclick="document.getElementById('waiveModal').classList.remove('active')"
+          class="btn btn-outline" style="flex:1;">{% trans "Cancel" %}</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Run Deduction Job Modal -->
+<div id="runModal" class="modal-overlay">
+  <div class="modal-box">
+    <h2 style="font-size:1rem;font-weight:700;color:#dc2626;margin:0 0 .25rem;">⚡ {% trans "Run Deduction Job" %}</h2>
+    <p style="font-size:.82rem;color:#64748b;margin:0 0 1rem;">
+      {% trans "This creates salary deduction records for all employees who were absent on the selected date, whose 72-hour justification window has closed, and who have no approved justification." %}
+    </p>
+    <form method="post" action="{% url 'employees:run_deductions' %}">
+      {% csrf_token %}
+      <label style="font-size:.8rem;font-weight:500;color:#374151;">{% trans "Absence Date" %}</label>
+      <input type="date" name="date" class="form-input"
+             max="{% now 'Y-m-d' %}"
+             value="">
+      <p style="font-size:.75rem;color:#f59e0b;margin:.5rem 0 0;">
+        ⚠️ {% trans "Leave blank to process yesterday. The job is idempotent — safe to re-run." %}
+      </p>
+      <div style="display:flex;gap:.5rem;margin-top:1rem;">
+        <button type="submit" class="btn btn-danger" style="flex:1;">{% trans "Run Now" %}</button>
+        <button type="button" onclick="document.getElementById('runModal').classList.remove('active')"
+          class="btn btn-outline" style="flex:1;">{% trans "Cancel" %}</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function openWaiveModal(pk, name, date) {
+  document.getElementById('waiveModalDesc').textContent =
+    `Waiving deduction for ${name} on ${date}.`;
+  document.getElementById('waiveForm').action = `/employees/deductions/${pk}/waive/`;
+  document.getElementById('waiveModal').classList.add('active');
+}
+// Close modals on overlay click
+document.querySelectorAll('.modal-overlay').forEach(el => {
+  el.addEventListener('click', function(e) {
+    if (e.target === el) el.classList.remove('active');
+  });
+});
+</script>
+{% endblock %}
